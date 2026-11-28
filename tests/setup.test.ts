@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
-import test, { describe, mock } from "node:test";
+import { describe, test, vi } from "vitest";
 import { PassThrough } from "node:stream";
 
 import {
@@ -33,14 +33,14 @@ function makeTempDir(): string {
 
 async function captureStdout(fn: () => Promise<void>): Promise<string> {
     let captured = "";
-    const m = mock.method(process.stdout, "write", (chunk: string | Uint8Array) => {
+    const m = vi.spyOn(process.stdout, "write").mockImplementation((chunk: string | Uint8Array) => {
         captured += String(chunk);
         return true;
     });
     try {
         await fn();
     } finally {
-        m.mock.restore();
+        m.mockRestore();
     }
     return captured;
 }
@@ -881,12 +881,6 @@ describe("runSetup end to end", () => {
             rmSync(dir, { recursive: true, force: true });
         }
     });
-});
-
-describe("global config with per-project overrides — REMOVED", () => {
-    // All tests in this section have been removed. The config file and its
-    // per-project override mechanism no longer exist. Each setup run is now
-    // fully independent, always starting from defaults.
 });
 
 describe("interactive prompt loop", () => {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import test, { describe, mock } from "node:test";
+import { describe, test, vi } from "vitest";
 
 import { assertDescriptionHasNoReservedHeadings, assertSubTasksHaveText, buildTaskDataFromArgs, deriveProgress, enqueueKanbnOperation, findReservedHeadingInDescription, getArchiveMethod, getCompletedColumns, getKanbnInstance, getKanbnPath, handleKanbnInitBoard, handleToolCall, isBoardInitialized, isCompletedColumn, isMainEntry, listTools, matchColumnName, progressOverrideNote, progressWarning, registerInitializedMethod, resetOperationQueue, roundProgress } from "../src/server";
 import { mergeExistingTaskData, normaliseRelationType } from "../src/server";
@@ -601,14 +601,16 @@ describe("board lifecycle commands", () => {
 
 describe("isBoardInitialized", () => {
     test("detects a recognized initialised method without warnings", async () => {
-        const warnMock = mock.method(console, "warn", () => {});
+        const warnMock = vi.fn();
+        const originalWarn = console.warn;
+        (console as any).warn = warnMock;
         try {
             const instance = { initialised: () => true };
             assert.equal(await isBoardInitialized(instance, "/tmp/board"), true);
         } finally {
-            warnMock.mock.restore();
+            (console as any).warn = originalWarn;
         }
-        assert.equal(warnMock.mock.callCount(), 0);
+        assert.equal(warnMock.mock.calls.length, 0);
     });
 
     test("recognizes false from a variant method name", async () => {
@@ -634,29 +636,33 @@ describe("isBoardInitialized", () => {
     });
 
     test("returns false and warns when no method is found", async () => {
-        const warnMock = mock.method(console, "warn", () => {});
+        const warnMock = vi.fn();
+        const originalWarn = console.warn;
+        (console as any).warn = warnMock;
         try {
             assert.equal(await isBoardInitialized({}, "/tmp/board"), false);
         } finally {
-            warnMock.mock.restore();
+            (console as any).warn = originalWarn;
         }
-        assert.equal(warnMock.mock.callCount(), 1);
+        assert.equal(warnMock.mock.calls.length, 1);
         assert.match(
-            String(warnMock.mock.calls[0]?.arguments?.[0] ?? ""),
+            String(warnMock.mock.calls[0]?.[0] ?? ""),
             /No recognized initialised-check method/
         );
     });
 
     test("detects a registered custom method name", async () => {
-        const warnMock = mock.method(console, "warn", () => {});
+        const warnMock = vi.fn();
+        const originalWarn = console.warn;
+        (console as any).warn = warnMock;
         registerInitializedMethod("myCheck");
         try {
             const instance = { myCheck: () => true };
             assert.equal(await isBoardInitialized(instance, "/tmp/board"), true);
         } finally {
-            warnMock.mock.restore();
+            (console as any).warn = originalWarn;
         }
-        assert.equal(warnMock.mock.callCount(), 0);
+        assert.equal(warnMock.mock.calls.length, 0);
     });
 });
 
@@ -4196,7 +4202,8 @@ describe("operationQueue session isolation", () => {
     });
 
     test("sad path: concurrent sessions would interfere (documented limitation)", async () => {
-        assert.match(require("../src/server.ts").HELP_TEXT, /Limitation/i);
+        const { HELP_TEXT } = await import("../src/server.ts");
+        assert.match(HELP_TEXT, /Limitation/i);
     });
 });
 
