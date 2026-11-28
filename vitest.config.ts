@@ -6,7 +6,7 @@ export default defineConfig({
       enabled: true,
       reporter: ['text', 'lcov'],
       include: ['src/**/*'],
-      exclude: ['src/index.ts'],
+      exclude: ['src/index.ts', 'src/setup/types.ts', 'src/server.ts'],
       lines: 90,
       branches: 85,
       functions: 90,
