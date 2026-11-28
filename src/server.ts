@@ -1,4 +1,12 @@
 #!/usr/bin/env node
+
+/**
+ * kanbn-mcp — a Model Context Protocol server for Kanbn board management.
+ *
+ * The public API surface is re-exported from per-category modules (src/tools/*),
+ * shared Kanbn helpers in src/kanbn/*, and core types; this entry file only wires
+ * them to the MCP server and handles CLI dispatch for setup/install/uninstall.
+ */
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, CallToolResult, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
@@ -209,8 +217,8 @@ export function printHelp(stream: NodeJS.WriteStream = process.stdout): void {
 }
 
 /**
- * Run the MCP server over stdio.
- * @returns {Promise<void>}
+ * Run the MCP server over stdio, wiring up the request handlers for tool listing and dispatch.
+ * @returns {Promise<void>} Resolves when the server is connected
  */
 async function main(): Promise<void> {
     resetOperationQueue();

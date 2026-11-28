@@ -69,6 +69,7 @@ export async function getBoardIndex(instance: any): Promise<any> {
     }
 }
 
+/** Known method names on a Kanbn instance that check whether the board is initialized. */
 export const KNOWN_INITIALIZED_METHODS: readonly string[] = [
     "initialised",
     "initialized",

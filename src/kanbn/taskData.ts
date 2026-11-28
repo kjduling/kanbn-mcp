@@ -2,24 +2,25 @@
  * Normalize MCP tool arguments into Kanbn task metadata objects.
  */
 
+/** Date-like keys in task metadata that should be converted from ISO strings to Date values. */
+const DATE_KEYS: readonly string[] = [
+    "due",
+    "created",
+    "updated",
+    "started",
+    "completed",
+    "plannedStart",
+    "plannedFinish",
+];
+
 /**
  * Recursively convert ISO date strings in a task metadata object into Date values.
  * @param {Record<string, any>} obj Object to convert
  * @returns {Record<string, any>} A new object with dates converted
  */
 function convertDatesInObject(obj: Record<string, any>): Record<string, any> {
-    const dateKeys = new Set([
-        "due",
-        "created",
-        "updated",
-        "started",
-        "completed",
-        "plannedStart",
-        "plannedFinish",
-    ]);
-
     for (const key of Object.keys(obj)) {
-        if (dateKeys.has(key) && typeof obj[key] === "string") {
+        if (DATE_KEYS.includes(key) && typeof obj[key] === "string") {
             const parsed = new Date(obj[key]);
             if (!Number.isNaN(parsed.getTime())) {
                 obj[key] = parsed;
@@ -30,7 +31,7 @@ function convertDatesInObject(obj: Record<string, any>): Record<string, any> {
 }
 
 /**
- * Collections that must be preserved across whole-document edits unless the caller explicitly
+ * Collection keys that must be preserved across whole-document edits unless the caller explicitly
  * supplied a replacement. Passing one of these replaces that entire collection; omitting it
  * falls back to whatever the task already has.
  */

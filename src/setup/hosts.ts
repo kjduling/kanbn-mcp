@@ -13,6 +13,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { RegisteredTarget } from "./types.js";
 
+/** Information about a detected AI client host. */
 export interface HostInfo {
     slug: string;
     label: string;
@@ -20,6 +21,11 @@ export interface HostInfo {
     feedback: string;
 }
 
+/**
+ * Detect installed AI clients by checking for their known config locations.
+ * @param {string} [home] Home directory to check (defaults to os.homedir())
+ * @returns {HostInfo[]} The list of hosts with detection status
+ */
 export function detectHosts(home: string = os.homedir()): HostInfo[] {
     const exists = (p: string): boolean => {
         try {
@@ -168,6 +174,7 @@ function removeOnce(config: Record<string, unknown>, key: string, entry?: unknow
     return true;
 }
 
+/** Complete registration definitions for every supported AI client. */
 export const CLIENTS: ClientRegistration[] = [
     {
         client: "opencode",
@@ -401,11 +408,20 @@ export const CLIENTS: ClientRegistration[] = [
     },
 ];
 
+/**
+ * Resolve a client registration object by slug, or undefined when unknown.
+ * @param {string} slug The client slug to look up
+ * @returns {ClientRegistration | undefined} The matching client, or undefined
+ */
 export function clientFor(slug: string): ClientRegistration | undefined {
     return CLIENTS.find((c) => c.client === slug);
 }
 
-/** Parse JSON, tolerating // and /* *\/ comments (opencode.jsonc style). */
+/**
+ * Parse JSON, tolerating // line comments and block comments (opencode.jsonc style).
+ * @param {string} filePath Path to the JSON file
+ * @returns {{ ok: boolean; config?: Record<string, unknown>; error?: string }} Parse result
+ */
 export function readJsonLoose(filePath: string): { ok: boolean; config?: Record<string, unknown>; error?: string } {
     let raw: string;
     try {
@@ -433,6 +449,7 @@ function writeJson(filePath: string, config: Record<string, unknown>): void {
     fs.writeFileSync(filePath, JSON.stringify(config, null, 2) + "\n");
 }
 
+/** Registration outcome with an added changed flag indicating whether the file was modified. */
 export interface RegisterOutcome extends RegisteredTarget {
     changed: boolean;
 }
@@ -448,9 +465,10 @@ function choosePath(client: ClientRegistration, home: string, root: string): str
 
 /**
  * Add the kanbn MCP server entry to a client's config with a guarded merge.
+ * Writes only if the entry is absent; never duplicates or clobbers unrelated entries.
  * @param slug Client slug (opencode | claude | cline | windsurf)
- * @param options Options
- * @returns The registration outcome
+ * @param options Object containing the board root and optional home directory
+ * @returns {RegisterOutcome} The registration outcome with path, client, changed status, and message
  */
 export function registerClient(
     slug: string,

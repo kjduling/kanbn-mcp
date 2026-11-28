@@ -19,6 +19,11 @@ import {
     TagStyle,
 } from "./types.js";
 
+/**
+ * Return the default setup answers for a given board root directory.
+ * @param {string} boardRoot Path to the board root directory
+ * @returns {SetupAnswers} The default answers object
+ */
 export function defaultAnswers(boardRoot: string): SetupAnswers {
     return {
         boardRoot: path.resolve(boardRoot),
@@ -50,7 +55,9 @@ export function defaultAnswers(boardRoot: string): SetupAnswers {
     };
 }
 
-/** The generic answers used for the repo-shipped SKILL.md. */
+/**
+ * The generic answers used for the repo-shipped SKILL.md, with placeholder board root and project name.
+ */
 export function skillPlaceholderAnswers(): SetupAnswers {
     const answers = defaultAnswers(process.cwd());
     answers.boardRoot = PLACEHOLDER_BOARD_ROOT;
@@ -145,6 +152,7 @@ function formatCustomFields(fields: SetupCustomField[]): string {
 
 // ---- the prompt loop ---------------------------------------------------
 
+/** Interface for driving setup prompts, used by both interactive and test runners. */
 export interface PromptRunner {
     ask: (question: string) => Promise<string>;
     /** Display text without registering a read (no trailing newline added). */
@@ -152,7 +160,13 @@ export interface PromptRunner {
     note?: (text: string) => void;
 }
 
-/** Exported for tests: the prompt loop driven by any PromptRunner. */
+/**
+ * Exported for tests: the prompt loop driven by any PromptRunner, collecting answers
+ * to board columns, tags, WIP limits, custom fields, and relation mirroring.
+ * @param runner A PromptRunner providing ask/write/note methods
+ * @param answers The default answers to start from (mutated in place)
+ * @returns {Promise<SetupAnswers>} The collected answers
+ */
 export async function promptLoop(runner: PromptRunner, answers: SetupAnswers): Promise<SetupAnswers> {
     const askParsed = async <T>(
         question: string,
@@ -317,6 +331,9 @@ export async function promptLoop(runner: PromptRunner, answers: SetupAnswers): P
  * to their defaults instead of hanging.
  *
  * Streams are injectable for tests.
+ * @param into The default answers to prompt over
+ * @param options Optional input/output streams (defaults to stdin/stdout)
+ * @returns {Promise<SetupAnswers>} The collected answers
  */
 export async function promptAnswers(
     into: SetupAnswers,

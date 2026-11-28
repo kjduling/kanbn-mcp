@@ -29,6 +29,7 @@ import { CLIENTS, clientFor, detectHosts, manualInstallText, registerClient, unr
 import { collectAnswers, defaultAnswers } from "./questions.js";
 import { HostSlug, RegisteredTarget, WrittenTarget } from "./types.js";
 
+/** CLI arguments parsed for the `kanbn-mcp setup` command. */
 export interface SetupArgs {
     yes: boolean;
     jsonFile?: string;
@@ -42,6 +43,7 @@ export interface SetupArgs {
     positionals: string[];
 }
 
+/** CLI arguments parsed for the `kanbn-mcp install` command. */
 export interface InstallArgs {
     yes: boolean;
     mcp: boolean | string[];
@@ -355,6 +357,7 @@ function globalSkillForHost(slug: string, home: string): string | null {
     return null;
 }
 
+/** Options passed to runSetup / runInstall for test overrides (e.g. home directory). */
 export interface RunOptions {
     /** Override the home directory (used by tests; defaults to os.homedir()). */
     home?: string;

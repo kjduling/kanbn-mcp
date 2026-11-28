@@ -2,6 +2,7 @@
  * Shared types for the `kanbn-mcp setup` command.
  */
 
+/** A board column with its name and human-readable meaning. */
 export interface SetupColumn {
     /** Column name exactly as configured on the board. */
     name: string;
@@ -9,6 +10,7 @@ export interface SetupColumn {
     meaning: string;
 }
 
+/** A tag vocabulary entry (type or priority) with a name and description. */
 export interface SetupTagVocab {
     /** Tag value (e.g. "bug"). */
     name: string;
@@ -16,8 +18,10 @@ export interface SetupTagVocab {
     description: string;
 }
 
+/** Whether tags use a prefix (typ:bug) or plain (bug) format. */
 export type TagStyle = "prefixed" | "plain";
 
+/** A custom field definition for tasks. */
 export interface SetupCustomField {
     name: string;
     type: string;
@@ -47,6 +51,7 @@ export interface SetupAnswers {
     mirrorRelations: boolean;
 }
 
+/** Supported AI client/host slugs for MCP registration and guidance emission. */
 export type HostSlug =
     | "opencode"
     | "claude"
@@ -61,6 +66,7 @@ export type HostSlug =
     | "gemini-cli"
     | "codex";
 
+/** A file or block target that setup writes to, with its host and change status. */
 export interface WrittenTarget {
     path: string;
     host: string;
@@ -68,6 +74,7 @@ export interface WrittenTarget {
     changed?: boolean;
 }
 
+/** An MCP registration outcome for a client. */
 export interface RegisteredTarget {
     path: string;
     client: string;

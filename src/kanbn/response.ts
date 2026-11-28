@@ -3,6 +3,8 @@
  */
 
 export const DEFAULT_MAX_RESPONSE_SIZE = 100 * 1024;
+
+/** Marker appended to responses that were truncated due to exceeding the max size limit. */
 export const TRUNCATED_RESPONSE_MARKER = "[kanbn_status response truncated: exceeds size limit]";
 
 /**
@@ -44,11 +46,13 @@ export function truncateResponse(text: string, maxBytes: number): string {
     return text.slice(0, low) + TRUNCATED_RESPONSE_MARKER;
 }
 
+/** An MCP content block: a single piece of text content in a tool response. */
 export interface McpContentBlock {
     type: string;
     text: string;
 }
 
+/** An MCP tool response: an array of content blocks (currently always one text block). */
 export interface McpResponse {
     content: McpContentBlock[];
 }

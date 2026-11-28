@@ -3,8 +3,10 @@
  * common fields (path, sub-tasks, comments) in exactly the same way.
  */
 
+/** The project root path property used across all tool schemas. */
 export const PATH_PROPERTY = { type: "string", description: "Path to the project root directory" };
 
+/** A single sub-task entry schema with text, deprecated name/description aliases, and completion flag. */
 export const SUBTASK_ITEM_SCHEMA = {
     type: "object",
     properties: {
@@ -15,11 +17,13 @@ export const SUBTASK_ITEM_SCHEMA = {
     },
 };
 
+/** An array of sub-task entries (each using SUBTASK_ITEM_SCHEMA). */
 export const SUBTASKS_PROPERTY = {
     type: "array",
     items: SUBTASK_ITEM_SCHEMA,
 };
 
+/** A single comment entry schema with author, date, and text fields. */
 export const COMMENT_ITEM_SCHEMA = {
     type: "object",
     properties: {
@@ -29,11 +33,13 @@ export const COMMENT_ITEM_SCHEMA = {
     },
 };
 
+/** An array of comment entries (each using COMMENT_ITEM_SCHEMA). */
 export const COMMENTS_PROPERTY = {
     type: "array",
     items: COMMENT_ITEM_SCHEMA,
 };
 
+/** A single relation entry schema with task reference and relation type. */
 export const RELATION_ITEM_SCHEMA = {
     type: "object",
     properties: {
@@ -42,6 +48,11 @@ export const RELATION_ITEM_SCHEMA = {
     },
 };
 
+/**
+ * An array of relation entries (each using RELATION_ITEM_SCHEMA).
+ * WARNING: on edit this replaces the WHOLE relations collection — supply the full array,
+ * or use kanbn_add_relation / kanbn_remove_relation for merges.
+ */
 export const RELATIONS_PROPERTY = {
     type: "array",
     items: RELATION_ITEM_SCHEMA,
