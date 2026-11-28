@@ -11,7 +11,7 @@ completedColumns:
 
 - [directed-relation-hygiene-depends-on-blocks-edges-should-mirror-on-both-tasks-guidance-and-or-audit-mirroring](tasks/directed-relation-hygiene-depends-on-blocks-edges-should-mirror-on-both-tasks-guidance-and-or-audit-mirroring.md)
 - [guidance-validation-for-free-form-fields-tags-priority-custom-fields-so-ai-clients-use-them-consistently](tasks/guidance-validation-for-free-form-fields-tags-priority-custom-fields-so-ai-clients-use-them-consistently.md)
-- [add-a-per-project-board-path-to-home-kanbn-kanbn-mcp-config-json-replaces-kanbn-default-path](tasks/add-a-per-project-board-path-to-home-kanbn-kanbn-mcp-config-json-replaces-kanbn-default-path.md)
+- [determine-why-qwen-often-cannot-update-a-subtask](tasks/determine-why-qwen-often-cannot-update-a-subtask.md)
 
 ## Todo
 
@@ -19,6 +19,8 @@ completedColumns:
 - [make-tag-searching-exact-match-with-optional-wildcard-support](tasks/make-tag-searching-exact-match-with-optional-wildcard-support.md)
 
 ## In Progress
+
+- [increase-code-coverage-to-meet-vitest-thresholds-90-85-90-90](tasks/increase-code-coverage-to-meet-vitest-thresholds-90-85-90-90.md)
 
 ## Done
 

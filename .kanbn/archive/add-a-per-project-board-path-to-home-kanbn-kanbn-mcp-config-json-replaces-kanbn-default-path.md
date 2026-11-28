@@ -4,6 +4,7 @@ updated: 2026-11-28T05:18:45.146Z
 tags:
   - feature
   - high
+column: Backlog
 ---
 
 # Add a per-project board path to $HOME/.kanbn/kanbn-mcp-config.json (replaces KANBN_DEFAULT_PATH)
@@ -85,3 +86,10 @@ The config ticket shipped with a revision — there is no project-level config f
 - author: Kevin J. Duling
   date: 2026-10-18T12:05:00.000Z
   Dependency LANDED (2026-10-18): the config ticket shipped, with a revision - there is no project-level config file; everything lives in $HOME/.kanbn/kanbn-mcp-config.json, and per-project overrides now sit INSIDE that file under a `projects` map keyed by absolute project root, exactly the shape this ticket sketched for boardPath. So this ticket is now purely additive: add the `boardPath` key to the existing projects[<root>] entries (and keep it OUT of the answers merge - the merge currently only touches the known SetupAnswers fields, so a sibling `boardPath` key is already ignored by mergeAnswers/resolveAnswers). The resolution-order wiring (per-call path > per-project boardPath > process.cwd()) still needs its own implementation + tests here.
+
+## History
+
+- type: archived
+  date: 2026-11-28T18:16:15.637Z
+  fromColumn: Backlog
+  author: Kevin J. Duling
