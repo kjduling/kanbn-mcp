@@ -7,7 +7,7 @@
  * - install: per-agent wiring only (MCP registration + global skills in $HOME,
  *   for DETECTED hosts only). No board Q&A.
  * - uninstall: reverses everything either command wrote, recomputed from the
- *   board config plus host detection (deterministic, no manifest).
+ *   defaults plus host detection (deterministic, no manifest).
  */
 
 import * as fs from "node:fs";
@@ -26,8 +26,8 @@ import {
 } from "./envelopes.js";
 import { renderCanonical, renderGlobalSkill } from "./guidance.js";
 import { CLIENTS, clientFor, detectHosts, manualInstallText, registerClient, unregisterClient, choosePath } from "./hosts.js";
-import { answersFor, collectAnswers, configPath, projectOverrides, readConfig, resolveAnswers, writeConfig } from "./questions.js";
-import { HostSlug, RegisteredTarget, SetupConfig, WrittenTarget } from "./types.js";
+import { collectAnswers, defaultAnswers } from "./questions.js";
+import { HostSlug, RegisteredTarget, WrittenTarget } from "./types.js";
 
 export interface SetupArgs {
     yes: boolean;
@@ -39,8 +39,6 @@ export interface SetupArgs {
     dryRun: boolean;
     print: boolean;
     check: boolean;
-    /** Amend this project's overrides in the global config (not the global answers). */
-    project: boolean;
     positionals: string[];
 }
 
@@ -65,7 +63,6 @@ const SETUP_FLAGS = new Set([
     "--host",
     "--ai",
     "--json",
-    "--project",
 ]);
 
 const INSTALL_FLAGS = new Set([
@@ -131,7 +128,7 @@ export function parseSetupArgs(argv: string[]): SetupArgs {
                     ? true
                     : value.split(",").map((s) => s.trim()).filter(Boolean);
             }
-            // --yes / --list / --dry-run / --print / --check / --repo-only / --project carry no values
+            // --yes / --list / --dry-run / --print / --check / --repo-only carry no values
         } else {
             positionals.push(arg);
         }
@@ -146,7 +143,6 @@ export function parseSetupArgs(argv: string[]): SetupArgs {
         dryRun: argv.includes("--dry-run"),
         print: argv.includes("--print"),
         check: argv.includes("--check"),
-        project: argv.includes("--project"),
         positionals,
     };
 }
@@ -296,17 +292,17 @@ const GLOBAL_LABELS: Record<string, string> = {
 interface ReportEntry {
     path: string;
     label: string;
-    changed: boolean;
+    changed?: boolean;
 }
 
 /** One display entry per written/planned target, with a human role label. */
-function describeWrites(written: WrittenTarget[], globalPaths: Set<string>): ReportEntry[] {
+function describeWrites(written: WrittenTarget[]): ReportEntry[] {
     return written.map((t) => {
         const base = ROLE_LABELS[t.host] ?? `${t.host} config`;
         return {
             path: t.path,
-            label: globalPaths.has(t.path) ? (GLOBAL_LABELS[t.host] ?? `global ${t.host} skill`) : base,
-            changed: t.changed !== false,
+            label: GLOBAL_LABELS[t.host] ? GLOBAL_LABELS[t.host] : base,
+            changed: t.changed,
         };
     });
 }
@@ -320,8 +316,8 @@ function printWriteReport(writes: ReportEntry[], registrations: RegisteredTarget
             out(`  - ${w.path} (${w.label})`);
         }
     } else {
-        const changed = writes.filter((w) => w.changed);
-        const current = writes.filter((w) => !w.changed);
+        const changed = writes.filter((w) => w.changed !== false);
+        const current = writes.filter((w) => w.changed === false);
         if (changed.length > 0) {
             out("Wrote:");
             for (const w of changed) {
@@ -405,7 +401,6 @@ function isManaged(target: WrittenTarget): boolean {
 export async function runSetup(argv: string[], options: RunOptions = {}): Promise<void> {
     const args = parseSetupArgs(argv);
     const root = resolveRoot(args.positionals, process.cwd());
-    const home = options.home ?? os.homedir();
 
     if (args.list) {
         listClientsAndTargets();
@@ -413,51 +408,24 @@ export async function runSetup(argv: string[], options: RunOptions = {}): Promis
     }
 
     if (args.check) {
-        const config = readConfig(home);
-        if (!config) {
-            out(`Nothing installed by kanbn-mcp setup in ${root}.`);
-            return;
-        }
-        const hostSlugs = resolveHostSlugs(args.host);
-        const answers = resolveAnswers(root, config, { project: true });
-        const targets = planRepoEmit(root, answers, hostSlugs).targets;
+        const answers = defaultAnswers(root);
         out(`kanbn-mcp setup state for ${root}:`);
-        out(`  config: ${configPath(home)}`);
         out(`  answers: ${answers.columns.length} columns, ${answers.typeTags.length} type tags, ${answers.priorityTags.length} priority tags, tag style ${answers.tagStyle}`);
-        const overrides = config.projects?.[path.resolve(root)];
-        if (overrides) {
-            out(`  project overrides: ${Object.keys(overrides).length} field(s) for ${path.resolve(root)}`);
-        }
-        out("  guidance targets (recomputed from the config):");
-        for (const target of targets) {
+        out("  guidance targets (recomputed from defaults):");
+        const hostSlugs = resolveHostSlugs(args.host);
+        for (const target of planRepoEmit(root, answers, hostSlugs).targets) {
             out(`    - ${isManaged(target) ? "ok" : "MISSING"} ${target.path} (${target.host})`);
         }
         return;
     }
 
     const interactive = Boolean(process.stdin.isTTY) && !args.yes && !args.jsonFile && !args.print;
-    const collected = await collectAnswers({ root, home, yes: args.yes, jsonFile: args.jsonFile, interactive, project: args.project });
+    const collected = await collectAnswers({ root, yes: args.yes, jsonFile: args.jsonFile, interactive });
     if (!interactive && !args.print && !args.jsonFile && !args.yes) {
-        warn("stdin is not interactive; using default/persisted answers. Pass --yes or --json <file> to run non-interactively.");
+        warn("stdin is not interactive; using default answers. Pass --yes or --json <file> to run non-interactively.");
     }
 
-    // Build the config view in memory first: this run writes exactly ONE
-    // section - `answers` (global) or `projects[<root>]` (--project) - and the
-    // other section is preserved untouched. Guidance always renders from the
-    // merged result (global <- project overrides per field).
-    const config: SetupConfig = readConfig(home) ?? { schemaVersion: 1 };
-    if (args.project) {
-        const globalAnswers = resolveAnswers(root, config);
-        config.projects = {
-            ...(config.projects ?? {}),
-            [path.resolve(root)]: projectOverrides(globalAnswers, collected),
-        };
-    } else {
-        config.answers = collected;
-    }
-    const answers = resolveAnswers(root, config, { project: true });
-
-    const body = renderCanonical(answers);
+    const body = renderCanonical(collected);
 
     if (args.print) {
         out(body);
@@ -467,11 +435,11 @@ export async function runSetup(argv: string[], options: RunOptions = {}): Promis
     }
 
     const hostSlugs = resolveHostSlugs(args.host);
-    const plan = planRepoEmit(root, answers, hostSlugs);
+    const plan = planRepoEmit(root, collected, hostSlugs);
 
     if (args.dryRun) {
         printWriteReport(
-            describeWrites(plan.targets, new Set()),
+            describeWrites(plan.targets),
             [],
             true
         );
@@ -480,19 +448,15 @@ export async function runSetup(argv: string[], options: RunOptions = {}): Promis
         return;
     }
 
-    const written = applyRepoEmit(root, answers, hostSlugs);
+    const written = applyRepoEmit(root, collected, hostSlugs);
 
-    // Persist configuration only - no write/registration log. The global
-    // answers and the per-project overrides never write each other's section.
-    writeConfig(home, config);
-
-    printWriteReport(describeWrites(written, new Set()), [], false);
+    printWriteReport(describeWrites(written), [], false);
     out("");
     out("The canonical guidance body (every file above embeds this exact prose):");
     out("");
     out(body);
     out("");
-    out("Re-run `kanbn-mcp setup` to amend the answers; `kanbn-mcp uninstall` removes everything above.");
+    out("Re-run `kanbn-mcp setup` to regenerate the guidance; `kanbn-mcp uninstall` removes everything above.");
     out("For any client kanbn-mcp setup does not cover, run `kanbn-mcp setup --print` for copy-paste install instructions.");
 }
 
@@ -508,7 +472,7 @@ export async function runInstall(argv: string[], options: RunOptions = {}): Prom
     }
 
     if (args.check) {
-        // Deterministic check: recompute what would be installed from the config + host detection.
+        // Deterministic check: recompute what would be installed from host detection alone.
         const detected = detectedHostSlugs(home);
         const hostSlugs = resolveHostSlugs(args.host);
         const targetHosts = hostSlugs ?? detected;
@@ -539,7 +503,7 @@ export async function runInstall(argv: string[], options: RunOptions = {}): Prom
             }
         }
 
-        out(`kanbn-mcp install state for ${root}:`);
+        out(`kanbn-mcp install state:`);
         if (mcpClients.length > 0) {
             out(`  MCP registration (${mcpClients.join(", ")}):`);
             for (const slug of mcpClients) {
@@ -608,7 +572,7 @@ export async function runInstall(argv: string[], options: RunOptions = {}): Prom
     if (args.dryRun) {
         const globalPlans: WrittenTarget[] = globalSkills.map((gs) => ({ path: gs.path, host: gs.host, kind: "file", changed: true }));
         printWriteReport(
-            describeWrites(globalPlans, new Set(globalSkills.map((gs) => gs.path))),
+            describeWrites(globalPlans),
             planRegistrations(mcpClients, root, home),
             true
         );
@@ -651,7 +615,7 @@ export async function runInstall(argv: string[], options: RunOptions = {}): Prom
         }
     }
 
-    printWriteReport(describeWrites(written, new Set(globalSkills.map((gs) => gs.path))), registered, false);
+    printWriteReport(describeWrites(written), registered, false);
     out("");
     out("Run `kanbn-mcp install --check` to verify; `kanbn-mcp uninstall` removes everything above.");
 }
@@ -674,7 +638,7 @@ function planRegistrations(clients: string[], root: string, home: string): Regis
 }
 
 /** Reverse everything `kanbn-mcp setup`/`install` wrote; targets are recomputed
- * from the board config plus host detection, not replayed from a stored manifest. */
+ * from the defaults plus host detection, not replayed from a stored manifest. */
 export async function runUninstall(argv: string[], options: RunOptions = {}): Promise<void> {
     const args = parseSetupArgs(argv);
     const root = resolveRoot(args.positionals, process.cwd());
@@ -686,14 +650,13 @@ export async function runUninstall(argv: string[], options: RunOptions = {}): Pr
     const removed: string[] = [];
     const left: string[] = [];
 
-    // 1. Repo guidance - recomputed from the merged config (global + this
-    //    board's overrides) + host selection. No stored target list: the
+    // 1. Repo guidance - recomputed from the defaults + host selection. No stored target list: the
     //    marker guard decides what is ours.
     //
     //    Uninstall sweeps the FULL host matrix, not the setup default: an
     //    older run (or an explicit --host) may have left per-host project
     //    files behind, and the marker guard keeps user-authored files safe.
-    const answers = answersFor(root, home);
+    const answers = defaultAnswers(root);
     for (const target of planRepoEmit(root, answers, hostSlugs ?? ALL_HOST_SLUGS).targets) {
         if (!fs.existsSync(target.path)) {
             continue;
@@ -768,12 +731,5 @@ export async function runUninstall(argv: string[], options: RunOptions = {}): Pr
                 out(`  - ${item}`);
             }
         }
-    }
-
-    // 4. The global config is user-level configuration shared across projects:
-    //    uninstall deliberately leaves it behind (guidance is reversible from
-    //    the marker guards alone; the user's answers are not ours to delete).
-    if (fs.existsSync(configPath(home))) {
-        out(`Configuration left in place: ${configPath(home)}`);
     }
 }

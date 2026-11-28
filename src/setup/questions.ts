@@ -3,135 +3,21 @@
  *
  * Every answer has a default, so `--yes` / `--json <file>` runs are fully
  * non-interactive and CI-able. Prompts are Enter-to-accept-default and
- * tolerant of partial answers; re-runs amend from the persisted config.
- *
- * Configuration lives in ONE file: $HOME/.kanbn/kanbn-mcp-config.json. It
- * carries the global (default) answers plus a per-project overrides map keyed
- * by absolute project root - the project directory itself holds no config
- * (a board contains only board files: index.md, tasks/, archive/). Resolution
- * is per-field: defaults <- global answers <- the project's overrides.
+ * tolerant of partial answers. Each run is independent — no config persistence
+ * across projects; the defaults are always the starting point.
  */
 
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as readline from "node:readline/promises";
-import { isDeepStrictEqual } from "node:util";
 import { PLACEHOLDER_BOARD_ROOT, PLACEHOLDER_PROJECT_NAME } from "./guidance.js";
 import {
-    ProjectOverrides,
     SetupAnswers,
     SetupColumn,
-    SetupConfig,
     SetupCustomField,
     SetupTagVocab,
     TagStyle,
 } from "./types.js";
-
-/**
- * Path to the global config file. This file carries configuration only (the
- * board conventions + per-project overrides); it stores no install state, so
- * uninstall/--check derive their target set from it plus host detection.
- */
-export function configPath(home: string): string {
-    return path.join(home, ".kanbn", "kanbn-mcp-config.json");
-}
-
-/** Load the global config, or null when absent/unreadable. */
-export function readConfig(home: string): SetupConfig | null {
-    try {
-        const raw = fs.readFileSync(configPath(home), "utf8");
-        const parsed = JSON.parse(raw) as SetupConfig;
-        if (parsed.schemaVersion !== 1) {
-            return null;
-        }
-        return parsed;
-    } catch {
-        return null;
-    }
-}
-
-/** Persist the global config. Configuration only - no write/registration log. */
-export function writeConfig(home: string, config: SetupConfig): void {
-    fs.mkdirSync(path.dirname(configPath(home)), { recursive: true });
-    fs.writeFileSync(configPath(home), JSON.stringify(config, null, 2) + "\n");
-}
-
-/**
- * The answer fields that participate in the per-field merge. boardRoot is
- * excluded: it is derived from the resolved project root, never inherited.
- * (A project entry may carry unrelated keys - e.g. the per-project boardPath
- * reserved by the board-path ticket - which this merge ignores.)
- */
-const MERGEABLE_ANSWER_FIELDS = [
-    "projectName",
-    "columns",
-    "typeTags",
-    "priorityTags",
-    "tagStyle",
-    "enforceTags",
-    "wipLimits",
-    "customFields",
-    "mirrorRelations",
-] as const satisfies readonly (keyof SetupAnswers)[];
-
-/** List fields an empty value means "unset", not "clear" (historic amend semantics). */
-const NON_EMPTY_ARRAY_FIELDS = new Set<string>(["columns", "typeTags", "priorityTags"]);
-
-/** Per-field merge: each field present in `source` wins over `base`. */
-export function mergeAnswers(base: SetupAnswers, source?: Partial<SetupAnswers>): SetupAnswers {
-    const merged: SetupAnswers = { ...base };
-    if (source) {
-        for (const field of MERGEABLE_ANSWER_FIELDS) {
-            const value = source[field];
-            if (value === undefined) {
-                continue;
-            }
-            if (NON_EMPTY_ARRAY_FIELDS.has(field) && Array.isArray(value) && value.length === 0) {
-                continue;
-            }
-            (merged as unknown as Record<string, unknown>)[field] = value;
-        }
-    }
-    return merged;
-}
-
-/**
- * The answers in force for a board: defaults <- global answers <- the
- * project's overrides (per field). boardRoot always resolves to `root`.
- * @param opts.project when true, the project's override entry is applied
- */
-export function resolveAnswers(
-    root: string,
-    config: SetupConfig | null,
-    opts: { project?: boolean } = {}
-): SetupAnswers {
-    const defaults = defaultAnswers(root);
-    let merged = mergeAnswers(defaults, config?.answers);
-    if (opts.project) {
-        merged = mergeAnswers(merged, config?.projects?.[path.resolve(root)]);
-    }
-    return { ...merged, boardRoot: path.resolve(root) };
-}
-
-/** The answers in force for a board, read from the global config file. */
-export function answersFor(root: string, home: string): SetupAnswers {
-    return resolveAnswers(root, readConfig(home), { project: true });
-}
-
-/**
- * Field-wise diff of the final answers against the global answers: the fields
- * a project actually overrides. A field set back to its global value drops out
- * of the diff - that is how an override is cleared (the field inherits again).
- */
-export function projectOverrides(global: SetupAnswers, final: SetupAnswers): ProjectOverrides {
-    const overrides: Record<string, unknown> = {};
-    for (const field of MERGEABLE_ANSWER_FIELDS) {
-        if (!isDeepStrictEqual(final[field], global[field])) {
-            overrides[field] = final[field];
-        }
-    }
-    return overrides as ProjectOverrides;
-}
 
 export function defaultAnswers(boardRoot: string): SetupAnswers {
     return {
@@ -479,27 +365,21 @@ export async function promptAnswers(
 
 /**
  * Resolve the final answers for a run from the given mode.
- * - --json <file>: answers imported from the file (amended onto the base).
- * - --yes / no TTY: the base answers for the mode.
- * - interactive: prompts with the base answers as defaults.
- *
- * The base is mode-scoped: `--project` amends against the project's resolved
- * answers (global + this project's overrides); a global run amends against the
- * global answers only - it neither reads nor writes the project section.
+ * - --json <file>: answers imported from the file (amended onto the defaults).
+ * - --yes / no TTY: the default answers.
+ * - interactive: prompts with the default answers as defaults.
  */
 export async function collectAnswers(args: {
     root: string;
-    home: string;
     yes: boolean;
     jsonFile?: string;
     interactive: boolean;
-    project: boolean;
 }): Promise<SetupAnswers> {
-    const base = resolveAnswers(args.root, readConfig(args.home), { project: args.project });
+    const base = defaultAnswers(args.root);
     if (args.jsonFile) {
         const raw = fs.readFileSync(args.jsonFile, "utf8");
         const imported = JSON.parse(raw) as Partial<SetupAnswers>;
-        const merged = mergeAnswers(base, imported);
+        const merged: SetupAnswers = { ...base, ...imported };
         merged.boardRoot = path.resolve(args.root);
         return merged;
     }

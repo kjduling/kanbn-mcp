@@ -172,27 +172,17 @@ INSTALL
 
 SETUP
 
-  kanbn-mcp setup asks the board conventions once (columns + meanings, type and
+  kanbn-mcp setup asks the board conventions (columns + meanings, type and
   priority tag vocabulary, tag style, WIP limits, custom fields, relation
   mirroring) and writes them as client-neutral AI guidance into the project's
-  AGENTS.md - the one universal file every agent reads.
+  AGENTS.md - the one universal file every agent reads. Each run is independent —
+  no config persistence across projects; defaults are always the starting point.
 
     AGENTS.md                            (per-host project files only via --host=<slug>)
 
-  Answers persist to $HOME/.kanbn/kanbn-mcp-config.json as configuration only
-  (no install log): global default answers plus per-project overrides keyed by
-  the project root. The project directory itself carries no config file - a
-  board holds only board files. Re-runs amend the answers; 'kanbn-mcp
-  uninstall' recomputes its target set from that config plus host detection and
-  always leaves the config behind. No MCP registration or global skills here -
-  use 'install'.
-
   Flags:
-    --yes              non-interactive: all defaults (or amend persisted answers)
+    --yes              non-interactive: all defaults
     --json <file>      import answers from a JSON file (non-interactive)
-    --project          amend this project's overrides in the global config,
-                       seeded from the global defaults (the global answers are
-                       left untouched, and vice versa)
     --host=<slugs>     additionally emit that client's own project file
                        (CLAUDE.md, .windsurf/rules/, ...): opencode|claude|
                        windsurf|cline|devin|copilot|cursor|continue|roo|aider|
@@ -202,7 +192,7 @@ SETUP
     --dry-run          show what would be written; change nothing
     --print            print the canonical guidance + manual install
                        instructions for any client; change nothing
-    --check            report the recomputed guidance targets (no state file)
+    --check            report the recomputed guidance targets from defaults (read-only)
 
   Any client kanbn-mcp setup cannot cover can be wired by hand from the
   canonical body - run 'kanbn-mcp setup --print' to see it and where each

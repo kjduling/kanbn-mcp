@@ -10,10 +10,13 @@ completedColumns:
 ## Backlog
 
 - [directed-relation-hygiene-depends-on-blocks-edges-should-mirror-on-both-tasks-guidance-and-or-audit-mirroring](tasks/directed-relation-hygiene-depends-on-blocks-edges-should-mirror-on-both-tasks-guidance-and-or-audit-mirroring.md)
-- [add-a-per-project-board-path-to-home-kanbn-kanbn-mcp-config-json-replaces-kanbn-default-path](tasks/add-a-per-project-board-path-to-home-kanbn-kanbn-mcp-config-json-replaces-kanbn-default-path.md)
 - [guidance-validation-for-free-form-fields-tags-priority-custom-fields-so-ai-clients-use-them-consistently](tasks/guidance-validation-for-free-form-fields-tags-priority-custom-fields-so-ai-clients-use-them-consistently.md)
+- [add-a-per-project-board-path-to-home-kanbn-kanbn-mcp-config-json-replaces-kanbn-default-path](tasks/add-a-per-project-board-path-to-home-kanbn-kanbn-mcp-config-json-replaces-kanbn-default-path.md)
 
 ## Todo
+
+- [audit-kanbn-mcp-config-json-schema-and-document-its-structure](tasks/audit-kanbn-mcp-config-json-schema-and-document-its-structure.md)
+- [make-tag-searching-exact-match-with-optional-wildcard-support](tasks/make-tag-searching-exact-match-with-optional-wildcard-support.md)
 
 ## In Progress
 

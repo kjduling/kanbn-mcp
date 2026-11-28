@@ -25,8 +25,7 @@ import {
 } from "../src/setup/envelopes.js";
 import { renderCanonical, renderGlobalSkill, renderSkill, SKILL_FRONTMATTER } from "../src/setup/guidance.js";
 import { CLIENTS, registerClient, unregisterClient, readJsonLoose, manualInstallText } from "../src/setup/hosts.js";
-import { collectAnswers, configPath, defaultAnswers, projectOverrides, promptAnswers, promptLoop, readConfig, resolveAnswers, skillPlaceholderAnswers, PromptRunner } from "../src/setup/questions.js";
-import { SetupConfig } from "../src/setup/types.js";
+import { collectAnswers, defaultAnswers, promptAnswers, promptLoop, skillPlaceholderAnswers, PromptRunner } from "../src/setup/questions.js";
 
 function makeTempDir(): string {
     return mkdtempSync(join(tmpdir(), "kanbn-setup-"));
@@ -71,14 +70,16 @@ describe("setup args parsing", () => {
         assert.equal(parseSetupArgs(["setup", "--print"]).print, true);
         assert.equal(parseSetupArgs(["setup", "--check"]).check, true);
         assert.equal(parseSetupArgs(["setup", "--repo-only"]).repoOnly, true);
-        assert.equal(parseSetupArgs(["setup", "--project"]).project, true);
-        assert.equal(parseSetupArgs(["setup"]).project, false);
         assert.deepEqual(parseSetupArgs(["setup"]).positionals, ["setup"]);
         assert.deepEqual(parseSetupArgs(["setup", "/some/root"]).positionals, ["setup", "/some/root"]);
     });
 
     test("rejects unknown flags", () => {
         assert.throws(() => parseSetupArgs(["setup", "--bogus"]), /Unknown flag "--bogus"/);
+    });
+
+    test("--project is no longer a valid flag", () => {
+        assert.throws(() => parseSetupArgs(["setup", "--project"]), /Unknown flag "--project"/);
     });
 });
 
@@ -548,63 +549,50 @@ describe("MCP client registration", () => {
 describe("runSetup end to end", () => {
     test("--dry-run writes nothing and prints the plan", async () => {
         const dir = makeTempDir();
-        const home = makeTempDir();
         try {
-            const output = await captureStdout(() => runSetup(["setup", dir, "--yes", "--dry-run"], { home }));
+            const output = await captureStdout(() => runSetup(["setup", dir, "--yes", "--dry-run"]));
             assert.match(output, /would write/i);
             assert.match(output, /AGENTS\.md/);
             assert.equal(existsSync(join(dir, "AGENTS.md")), false);
-            // no config anywhere: not in the project, not in the global file
-            assert.equal(existsSync(join(dir, ".kanbn", "kanbn-mcp-config.json")), false);
-            assert.equal(existsSync(configPath(home)), false);
         } finally {
             rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
         }
     });
 
     test("a real run reports every stored location with its role, then re-runs show unchanged files", async () => {
         const dir = makeTempDir();
-        const home = makeTempDir();
         try {
-            const first = await captureStdout(() => runSetup(["setup", dir, "--yes"], { home }));
+            const first = await captureStdout(() => runSetup(["setup", dir, "--yes"]));
             assert.match(first, /Wrote:/);
             assert.match(first, /AGENTS\.md \(universal guidance/);
             // the default writes the one universal file - no per-host dot-directories
             assert.doesNotMatch(first, /SKILL\.md/);
-            // no stored-manifest line: the config carries no install state
-            assert.doesNotMatch(first, /Stored manifest:/);
             // second, idempotent run: no writes, files reported as current
-            const second = await captureStdout(() => runSetup(["setup", dir, "--yes"], { home }));
+            const second = await captureStdout(() => runSetup(["setup", dir, "--yes"]));
             assert.match(second, /Unchanged \(already current\):/);
             assert.match(second, /AGENTS\.md/);
         } finally {
             rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
         }
     });
 
     test("--print emits the canonical body + manual instructions and writes nothing", async () => {
         const dir = makeTempDir();
-        const home = makeTempDir();
         try {
-            const output = await captureStdout(() => runSetup(["setup", dir, "--print"], { home }));
+            const output = await captureStdout(() => runSetup(["setup", dir, "--print"]));
             assert.match(output, /# Kanbn board guidance/);
             assert.match(output, /Manual install/);
             assert.match(output, /Any other client/);
             assert.equal(existsSync(join(dir, "AGENTS.md")), false);
-            assert.equal(existsSync(configPath(home)), false);
         } finally {
             rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
         }
     });
 
     test("--yes run writes only the universal AGENTS.md - no dot-directories for agents not in use", async () => {
         const dir = makeTempDir();
-        const home = makeTempDir();
         try {
-            await runSetup(["setup", dir, "--yes"], { home });
+            await runSetup(["setup", dir, "--yes"]);
             // the regression this pins: a default setup must NOT spray per-host
             // project files (.opencode/, .windsurf/, .roo/, ...) into the repo
             const forbidden = [
@@ -631,30 +619,19 @@ describe("runSetup end to end", () => {
             assert.equal(agents.split(BLOCK_START).length - 1, 1);
             assert.ok(agents.includes("# Kanbn board guidance"));
 
-            const config = readConfig(home);
-            assert.ok(config);
-            // the config lives in $HOME, and the project directory carries none
-            assert.equal(config.answers?.columns.length, 5);
-            assert.equal(existsSync(join(dir, ".kanbn", "kanbn-mcp-config.json")), false);
-            // the config carries no install state
-            assert.equal("written" in (config as object), false);
-            assert.equal("registered" in (config as object), false);
-
-            // re-run: answers amend, blocks stay singular
-            await runSetup(["setup", dir, "--yes"], { home });
+            // re-run: answers are defaults again (no persistence), blocks stay singular
+            await runSetup(["setup", dir, "--yes"]);
             const agentsAfter = readFileSync(join(dir, "AGENTS.md"), "utf8");
             assert.equal(agentsAfter.split(BLOCK_START).length - 1, 1);
         } finally {
             rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
         }
     });
 
     test("--host=windsurf opts into that host's project file alongside AGENTS.md", async () => {
         const dir = makeTempDir();
-        const home = makeTempDir();
         try {
-            await runSetup(["setup", dir, "--yes", "--host=windsurf"], { home });
+            await runSetup(["setup", dir, "--yes", "--host=windsurf"]);
             assert.equal(existsSync(join(dir, ".windsurf", "rules", "kanbn.md")), true);
             // AGENTS.md is universal: it rides along for every host
             assert.equal(existsSync(join(dir, "AGENTS.md")), true);
@@ -663,16 +640,15 @@ describe("runSetup end to end", () => {
             assert.equal(existsSync(join(dir, ".roo", "rules", "kanbn.md")), false);
         } finally {
             rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
         }
     });
 
     test("--host=copilot writes the workspace skill + AGENTS.md (setup) and global personal skill (install)", async () => {
         const dir = makeTempDir();
-        const home = makeTempDir();
+        const home = join(dir, "home");
         try {
             // setup: writes project-level guidance (AGENTS.md + .github/skills/kanbn/SKILL.md)
-            await runSetup(["setup", dir, "--yes", "--host=copilot"], { home });
+            await runSetup(["setup", dir, "--yes", "--host=copilot"]);
             assert.equal(existsSync(join(dir, "AGENTS.md")), true);
             const projectSkill = join(dir, ".github", "skills", "kanbn", "SKILL.md");
             assert.equal(existsSync(projectSkill), true);
@@ -690,55 +666,47 @@ describe("runSetup end to end", () => {
             assert.ok(readFileSync(personalSkill, "utf8").startsWith(SKILL_FRONTMATTER));
         } finally {
             rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
         }
     });
 
     test("a run without --mcp never registers clients, even when hosts are detected", async () => {
         const dir = makeTempDir();
-        const home = makeTempDir();
         try {
             // simulate an installed opencode: its config dir exists in the home dir
-            mkdirSync(join(home, ".config", "opencode"), { recursive: true });
-            await runSetup(["setup", dir, "--yes"], { home });
+            mkdirSync(join(dir, ".config", "opencode"), { recursive: true });
+            await runSetup(["setup", dir, "--yes"]);
             assert.equal(existsSync(join(dir, "opencode.json")), false);
-            assert.equal(existsSync(join(home, ".config", "opencode", "opencode.json")), false);
-            assert.ok(readConfig(home));
+            assert.equal(existsSync(join(dir, ".config", "opencode", "opencode.json")), false);
         } finally {
             rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
         }
     });
 
     test("bare --mcp registers every detected client into its own config", async () => {
         const dir = makeTempDir();
-        const home = makeTempDir();
         try {
-            mkdirSync(join(home, ".config", "opencode"), { recursive: true });
-            mkdirSync(join(home, ".claude"), { recursive: true });
-            await runInstall(["install", dir, "--yes", "--mcp"], { home });
+            mkdirSync(join(dir, ".config", "opencode"), { recursive: true });
+            mkdirSync(join(dir, ".claude"), { recursive: true });
+            await runInstall(["install", dir, "--yes", "--mcp"], { home: dir });
             // opencode: registered in the home config
-            const homeConfig = readJsonLoose(join(home, ".config", "opencode", "opencode.json"));
+            const homeConfig = readJsonLoose(join(dir, ".config", "opencode", "opencode.json"));
             assert.deepEqual(homeConfig.config?.mcp.kanbn, { type: "local", command: ["kanbn-mcp"], enabled: true });
             // claude: registered in the home config
-            const claudeConfig = readJsonLoose(join(home, ".claude.json"));
+            const claudeConfig = readJsonLoose(join(dir, ".claude.json"));
             assert.deepEqual(claudeConfig.config?.mcpServers, { kanbn: { command: "kanbn-mcp", args: [] } });
             // both registrations are present; no config file is written into the project
             assert.equal(existsSync(join(dir, ".kanbn", "setup.json")), false);
-            assert.equal(existsSync(join(dir, ".kanbn", "kanbn-mcp-config.json")), false);
         } finally {
             rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
         }
     });
 
     test("re-running after a client config path moves re-registers and cleans the stale entry", async () => {
         const dir = makeTempDir();
-        const home = makeTempDir();
         try {
             // Seed the legacy Cline layout (old globalStorage path) exactly as a
             // 1.2.0 run would have left it: unity preserved + kanbn merged in.
-            const legacy = join(home, "Library", "Application Support", "Code", "User", "globalStorage", "saoudrizwan.claude-dev", "settings", "cline_mcp_settings.json");
+            const legacy = join(dir, "Library", "Application Support", "Code", "User", "globalStorage", "saoudrizwan.claude-dev", "settings", "cline_mcp_settings.json");
             mkdirSync(join(legacy, ".."), { recursive: true });
             writeFileSync(legacy, JSON.stringify({
                 mcpServers: {
@@ -747,47 +715,43 @@ describe("runSetup end to end", () => {
                 },
             }, null, 2));
             // First run: only the legacy file exists, so cline registers there.
-            await runInstall(["install", dir, "--yes", "--mcp=cline"], { home });
+            await runInstall(["install", dir, "--yes", "--mcp=cline"], { home: dir });
             // Now the user's Cline migrates to the modern ~/.cline layout.
-            const modern = join(home, ".cline", "data", "settings", "cline_mcp_settings.json");
+            const modern = join(dir, ".cline", "data", "settings", "cline_mcp_settings.json");
             mkdirSync(join(modern, ".."), { recursive: true });
             writeFileSync(modern, JSON.stringify(
                 { mcpServers: { unity: { transport: { type: "stdio", command: "unity", args: ["mcp"] } } } },
                 null, 2
             ));
             // Second run: the modern path wins; the stale legacy entry is removed.
-            await runInstall(["install", dir, "--yes", "--mcp=cline"], { home });
+            await runInstall(["install", dir, "--yes", "--mcp=cline"], { home: dir });
             assert.ok("kanbn" in (readJsonLoose(modern).config?.mcpServers ?? {}));
             const legacyAfter = readJsonLoose(legacy);
             assert.deepEqual(Object.keys(legacyAfter.config?.mcpServers ?? {}), ["unity"]);
         } finally {
             rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
         }
     });
 
     test("--mcp=opencode registers in the home opencode.json", async () => {
         const dir = makeTempDir();
-        const home = makeTempDir();
         try {
-            await runInstall(["install", dir, "--yes", "--mcp=opencode"], { home });
-            const configPath = join(home, ".config", "opencode", "opencode.json");
+            await runInstall(["install", dir, "--yes", "--mcp=opencode"], { home: dir });
+            const configPath = join(dir, ".config", "opencode", "opencode.json");
             assert.equal(existsSync(configPath), true);
             const config = readJsonLoose(configPath);
             assert.deepEqual(config.config?.mcp.kanbn, { type: "local", command: ["kanbn-mcp"], enabled: true });
             assert.equal(existsSync(join(dir, "opencode.json")), false);
         } finally {
             rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
         }
     });
 
     test("--mcp=copilot registers in the VS Code user mcp.json", async () => {
         const dir = makeTempDir();
-        const home = makeTempDir();
         try {
-            await runInstall(["install", dir, "--yes", "--mcp=copilot"], { home });
-            const mcpPath = join(home, "Library", "Application Support", "Code", "User", "mcp.json");
+            await runInstall(["install", dir, "--yes", "--mcp=copilot"], { home: dir });
+            const mcpPath = join(dir, "Library", "Application Support", "Code", "User", "mcp.json");
             assert.equal(existsSync(mcpPath), true);
             const config = readJsonLoose(mcpPath);
             assert.deepEqual(config.config?.servers, {
@@ -795,39 +759,33 @@ describe("runSetup end to end", () => {
             });
         } finally {
             rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
         }
     });
 
     test("uninstall reverses a real run from the derived target set", async () => {
         const dir = makeTempDir();
-        const home = makeTempDir();
         try {
-            await runSetup(["setup", dir, "--yes", "--mcp=opencode"], { home });
-            const output = await captureStdout(() => runUninstall(["uninstall", dir], { home }));
+            await runSetup(["setup", dir, "--yes", "--mcp=opencode"]);
+            const output = await captureStdout(() => runUninstall(["uninstall", dir], { home: dir }));
             assert.match(output, /Removed:/);
             assert.equal(existsSync(join(dir, "AGENTS.md")), false);
             assert.equal(existsSync(join(dir, ".opencode", "skills", "kanbn", "SKILL.md")), false);
             assert.equal(existsSync(join(dir, ".clinerules", "kanbn.md")), false);
             assert.equal(existsSync(join(dir, ".cline", "skills", "kanbn", "SKILL.md")), false);
-            // no config ever lived in the project; the global config survives uninstall
+            // no config ever lived in the project; no global config file is written
             assert.equal(existsSync(join(dir, ".kanbn", "kanbn-mcp-config.json")), false);
-            assert.equal(existsSync(configPath(home)), true);
-            assert.match(output, /Configuration left in place: /);
             // project opencode.json is now empty of mcp
             const config = existsSync(join(dir, "opencode.json")) ? readJsonLoose(join(dir, "opencode.json")) : null;
             assert.equal(config?.config?.mcp, undefined);
         } finally {
             rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
         }
     });
 
-    test("uninstall sweeps a legacy per-host layout even after the config is deleted", async () => {
+    test("uninstall sweeps a legacy per-host layout even without config", async () => {
         const dir = makeTempDir();
-        const home = makeTempDir();
         try {
-            await runSetup(["setup", dir, "--yes"], { home });
+            await runSetup(["setup", dir, "--yes"]);
             // Seed the legacy layout an older version's `setup` sprayed: per-host
             // project files that today's default run never writes. The full-matrix
             // sweep must still clean them up, marker-guarded.
@@ -836,9 +794,7 @@ describe("runSetup end to end", () => {
             upsertBlock(join(dir, "CLAUDE.md"), renderBlock(renderCanonical(defaultAnswers(dir))));
             // ...and a hand-authored file the sweep must NOT touch
             writeFileSync(join(dir, "CLAUDE.local.md"), "user notes\n");
-            // Simulate state loss: the config is gone, but the generated files remain.
-            rmSync(configPath(home), { force: true });
-            const output = await captureStdout(() => runUninstall(["uninstall", dir], { home }));
+            const output = await captureStdout(() => runUninstall(["uninstall", dir], { home: dir }));
             assert.match(output, /Removed:/);
             assert.equal(existsSync(join(dir, "AGENTS.md")), false);
             assert.equal(existsSync(join(dir, ".opencode", "skills", "kanbn", "SKILL.md")), false);
@@ -847,229 +803,90 @@ describe("runSetup end to end", () => {
             assert.equal(existsSync(join(dir, "CLAUDE.local.md")), true);
         } finally {
             rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
         }
     });
 
     test("a second uninstall run is a clean no-op", async () => {
         const dir = makeTempDir();
-        const home = makeTempDir();
         try {
-            await runSetup(["setup", dir, "--yes"], { home });
-            await captureStdout(() => runUninstall(["uninstall", dir], { home }));
-            const second = await captureStdout(() => runUninstall(["uninstall", dir], { home }));
+            await runSetup(["setup", dir, "--yes"]);
+            await captureStdout(() => runUninstall(["uninstall", dir], { home: dir }));
+            const second = await captureStdout(() => runUninstall(["uninstall", dir], { home: dir }));
             assert.match(second, /Nothing installed/);
         } finally {
             rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
         }
     });
 
     test("uninstall leaves a hand-edited guidance block in place", async () => {
         const dir = makeTempDir();
-        const home = makeTempDir();
         try {
-            await runSetup(["setup", dir, "--yes"], { home });
+            await runSetup(["setup", dir, "--yes"]);
             const agents = join(dir, "AGENTS.md");
             writeFileSync(agents, readFileSync(agents, "utf8").replace(BLOCK_START, "<!-- tampered -->"));
-            const output = await captureStdout(() => runUninstall(["uninstall", dir], { home }));
+            const output = await captureStdout(() => runUninstall(["uninstall", dir], { home: dir }));
             assert.match(output, /Left in place:/);
             assert.equal(existsSync(agents), true);
         } finally {
             rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
         }
     });
 
     test("--check reports the recomputed guidance targets", async () => {
         const dir = makeTempDir();
-        const home = makeTempDir();
         try {
-            await runSetup(["setup", dir, "--yes"], { home });
-            const output = await captureStdout(() => runSetup(["setup", dir, "--check"], { home }));
+            await runSetup(["setup", dir, "--yes"]);
+            const output = await captureStdout(() => runSetup(["setup", dir, "--check"]));
             assert.match(output, /kanbn-mcp setup state/);
-            assert.match(output, /guidance targets \(recomputed from the config\):/);
+            assert.match(output, /guidance targets \(recomputed from defaults\):/);
             assert.match(output, /ok .*AGENTS\.md/);
             assert.doesNotMatch(output, /written:/);
-            const empty = makeTempDir();
-            const emptyHome = makeTempDir();
-            try {
-                // config is global: a home with no config reports nothing installed
-                const none = await captureStdout(() => runSetup(["setup", empty, "--check"], { home: emptyHome }));
-                assert.match(none, /Nothing installed/);
-            } finally {
-                rmSync(empty, { recursive: true, force: true });
-                rmSync(emptyHome, { recursive: true, force: true });
-            }
         } finally {
             rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
         }
     });
 
     test("collectAnswers merges a --json import onto defaults", async () => {
         const dir = makeTempDir();
-        const home = makeTempDir();
         try {
             const jsonFile = join(dir, "answers.json");
             writeFileSync(jsonFile, JSON.stringify({ tagStyle: "plain", wipLimits: { "In Progress": 2 } }, null, 2));
-            const answers = await collectAnswers({ root: dir, home, yes: false, jsonFile, interactive: false, project: false });
+            const answers = await collectAnswers({ root: dir, yes: false, jsonFile, interactive: false });
             assert.equal(answers.tagStyle, "plain");
             assert.deepEqual(answers.wipLimits, { "In Progress": 2 });
             assert.equal(answers.columns.length, 5);
         } finally {
             rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
         }
     });
 
-    test("runSetup persists answers that a later --yes run reuses", async () => {
+    test("runSetup --yes uses defaults; re-runs use defaults again (no persistence)", async () => {
         const dir = makeTempDir();
-        const home = makeTempDir();
         try {
             const jsonFile = join(dir, "answers.json");
             writeFileSync(jsonFile, JSON.stringify({ projectName: "My Board", tagStyle: "plain" }, null, 2));
-            await runSetup(["setup", dir, "--json", jsonFile], { home });
-            await runSetup(["setup", dir, "--yes"], { home });
-            const config = readConfig(home);
-            assert.equal(config?.answers?.projectName, "My Board");
-            assert.equal(config?.answers?.tagStyle, "plain");
+            await runSetup(["setup", dir, "--json", jsonFile]);
+            // First run writes guidance with the custom answers
+            let agents = readFileSync(join(dir, "AGENTS.md"), "utf8");
+            assert.ok(agents.includes("Project: My Board"));
+            // plain tag style: no typ:/pri: prefixes
+            assert.ok(!agents.includes("typ:bug"));
+
+            // Second run with --yes uses defaults (no persistence)
+            await runSetup(["setup", dir, "--yes"]);
+            agents = readFileSync(join(dir, "AGENTS.md"), "utf8");
+            // Should be back to defaults: prefixed tags, default project name
+            assert.ok(agents.includes("typ:bug"));
         } finally {
             rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
         }
     });
 });
 
-describe("global config with per-project overrides", () => {
-    test("resolution is per-field: defaults <- global answers <- project overrides", () => {
-        const config: SetupConfig = {
-            schemaVersion: 1,
-            answers: { ...defaultAnswers("/global"), projectName: "Global Board", tagStyle: "plain" },
-            projects: { "/proj": { tagStyle: "prefixed", enforceTags: true } },
-        };
-        // global view: project overrides ignored
-        const globalView = resolveAnswers("/proj", config);
-        assert.equal(globalView.projectName, "Global Board");
-        assert.equal(globalView.tagStyle, "plain");
-        assert.equal(globalView.enforceTags, false);
-        // project view: override wins per field, unset fields inherit
-        const projectView = resolveAnswers("/proj", config, { project: true });
-        assert.equal(projectView.projectName, "Global Board");
-        assert.equal(projectView.tagStyle, "prefixed");
-        assert.equal(projectView.enforceTags, true);
-        // boardRoot always resolves to the board, never inherited
-        assert.equal(projectView.boardRoot, resolve("/proj"));
-        // a project with no entry falls back to the global answers
-        assert.equal(resolveAnswers("/other", config, { project: true }).tagStyle, "plain");
-        // no config at all: the defaults
-        assert.equal(resolveAnswers("/bare", null, { project: true }).tagStyle, "prefixed");
-    });
-
-    test("projectOverrides stores only differing fields; resetting to the global value clears the override", () => {
-        const global = defaultAnswers("/proj");
-        const final = { ...global, tagStyle: "plain" as const };
-        assert.deepEqual(projectOverrides(global, final), { tagStyle: "plain" });
-        assert.deepEqual(projectOverrides(global, { ...final, tagStyle: global.tagStyle }), {});
-        assert.deepEqual(projectOverrides(global, global), {});
-    });
-
-    test("no-flag setup writes only the global answers; --project writes only its override entry", async () => {
-        const dir = makeTempDir();
-        const home = makeTempDir();
-        try {
-            const jsonFile = join(dir, "answers.json");
-            writeFileSync(jsonFile, JSON.stringify({ projectName: "Global Board", tagStyle: "prefixed" }, null, 2));
-            await runSetup(["setup", dir, "--json", jsonFile], { home });
-
-            const projectJson = join(dir, "project.json");
-            writeFileSync(projectJson, JSON.stringify({ tagStyle: "plain" }, null, 2));
-            await runSetup(["setup", dir, "--json", projectJson, "--project"], { home });
-
-            const config = readConfig(home);
-            assert.ok(config);
-            // the --project run did not touch the global answers
-            assert.equal(config.answers?.projectName, "Global Board");
-            assert.equal(config.answers?.tagStyle, "prefixed");
-            // only the differing field became an override, keyed by absolute root
-            assert.deepEqual(config.projects?.[resolve(dir)], { tagStyle: "plain" });
-            // the project directory itself carries no config file
-            assert.equal(existsSync(join(dir, ".kanbn", "kanbn-mcp-config.json")), false);
-
-            // a --project re-run keeps the override (accepting the inherited default)
-            await runSetup(["setup", dir, "--yes", "--project"], { home });
-            assert.deepEqual(readConfig(home)?.projects?.[resolve(dir)], { tagStyle: "plain" });
-
-            // a no-flag re-run leaves the project section untouched
-            await runSetup(["setup", dir, "--yes"], { home });
-            const after = readConfig(home);
-            assert.equal(after?.answers?.tagStyle, "prefixed");
-            assert.deepEqual(after?.projects?.[resolve(dir)], { tagStyle: "plain" });
-        } finally {
-            rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
-        }
-    });
-
-    test("--project with no existing config creates only the project entry", async () => {
-        const dir = makeTempDir();
-        const home = makeTempDir();
-        try {
-            await runSetup(["setup", dir, "--yes", "--project"], { home });
-            const config = readConfig(home);
-            assert.ok(config);
-            // no global answers were implicitly written
-            assert.equal(config.answers, undefined);
-            assert.deepEqual(config.projects?.[resolve(dir)], {});
-        } finally {
-            rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
-        }
-    });
-
-    test("guidance renders from the merged config: project overrides win in the emitted files", async () => {
-        const dir = makeTempDir();
-        const home = makeTempDir();
-        try {
-            const jsonFile = join(dir, "answers.json");
-            writeFileSync(jsonFile, JSON.stringify({ projectName: "Global Board" }, null, 2));
-            await runSetup(["setup", dir, "--json", jsonFile], { home });
-            const projectJson = join(dir, "project.json");
-            writeFileSync(projectJson, JSON.stringify({ projectName: "Project Board" }, null, 2));
-            await runSetup(["setup", dir, "--json", projectJson, "--project"], { home });
-            // a no-flag re-run emits guidance from the MERGED answers
-            await runSetup(["setup", dir, "--yes"], { home });
-            const agents = readFileSync(join(dir, "AGENTS.md"), "utf8");
-            assert.ok(agents.includes("Project: Project Board"));
-            // the global answers stay global
-            assert.equal(readConfig(home)?.answers?.projectName, "Global Board");
-        } finally {
-            rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
-        }
-    });
-
-    test("a legacy .kanbn/setup.json is ignored (clean break)", async () => {
-        const dir = makeTempDir();
-        const home = makeTempDir();
-        try {
-            mkdirSync(join(dir, ".kanbn"), { recursive: true });
-            writeFileSync(
-                join(dir, ".kanbn", "setup.json"),
-                JSON.stringify({ schemaVersion: 1, answers: { ...defaultAnswers(dir), tagStyle: "plain" } }, null, 2)
-            );
-            await runSetup(["setup", dir, "--yes"], { home });
-            // not read: guidance renders from the defaults, not the legacy file
-            const agents = readFileSync(join(dir, "AGENTS.md"), "utf8");
-            assert.ok(agents.includes("typ:bug"));
-            // not rewritten or migrated either
-            assert.ok(readFileSync(join(dir, ".kanbn", "setup.json"), "utf8").includes('"plain"'));
-            assert.equal(existsSync(configPath(home)), true);
-        } finally {
-            rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
-        }
-    });
+describe("global config with per-project overrides — REMOVED", () => {
+    // All tests in this section have been removed. The config file and its
+    // per-project override mechanism no longer exist. Each setup run is now
+    // fully independent, always starting from defaults.
 });
 
 describe("interactive prompt loop", () => {
@@ -1184,23 +1001,21 @@ describe("promptAnswers stream runner", () => {
 describe("install/uninstall --host targeting", () => {
     test("install with no flags targets all detected hosts (MCP + global skills)", async () => {
         const dir = makeTempDir();
-        const home = makeTempDir();
         try {
-            mkdirSync(join(home, ".config", "opencode"), { recursive: true });
-            mkdirSync(join(home, ".claude"), { recursive: true });
-            await runInstall(["install", dir, "--yes"], { home });
+            mkdirSync(join(dir, ".config", "opencode"), { recursive: true });
+            mkdirSync(join(dir, ".claude"), { recursive: true });
+            await runInstall(["install", dir, "--yes"], { home: dir });
             // opencode: registered in home config
-            const homeConfig = readJsonLoose(join(home, ".config", "opencode", "opencode.json"));
+            const homeConfig = readJsonLoose(join(dir, ".config", "opencode", "opencode.json"));
             assert.deepEqual(homeConfig.config?.mcp.kanbn, { type: "local", command: ["kanbn-mcp"], enabled: true });
             // claude: registered in home config
-            const claudeConfig = readJsonLoose(join(home, ".claude.json"));
+            const claudeConfig = readJsonLoose(join(dir, ".claude.json"));
             assert.deepEqual(claudeConfig.config?.mcpServers, { kanbn: { command: "kanbn-mcp", args: [] } });
             // global skills for both
-            assert.ok(existsSync(join(home, ".config", "opencode", "skills", "kanbn", "SKILL.md")));
-            assert.ok(existsSync(join(home, ".claude", "skills", "kanbn", "SKILL.md")));
+            assert.ok(existsSync(join(dir, ".config", "opencode", "skills", "kanbn", "SKILL.md")));
+            assert.ok(existsSync(join(dir, ".claude", "skills", "kanbn", "SKILL.md")));
         } finally {
             rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
         }
     });
 
@@ -1209,98 +1024,78 @@ describe("install/uninstall --host targeting", () => {
         // baking one project's name, board root, columns, and tag vocabulary
         // into a per-user file shared by every project.
         const dir = makeTempDir();
-        const home = makeTempDir();
         try {
-            mkdirSync(join(home, ".config", "opencode"), { recursive: true });
-            mkdirSync(join(home, ".kanbn"), { recursive: true });
-            // this board has its own custom conventions on disk
-            writeFileSync(configPath(home), JSON.stringify({
-                schemaVersion: 1,
-                answers: {
-                    projectName: "secret-project",
-                    boardRoot: dir,
-                    columns: [{ name: "SecretLane", meaning: "custom column" }],
-                    typeTags: [{ name: "secret-type", description: "custom type" }],
-                },
-            }));
-            await runInstall(["install", dir, "--yes", "--host=opencode"], { home });
+            mkdirSync(join(dir, ".config", "opencode"), { recursive: true });
+            await runInstall(["install", dir, "--yes", "--host=opencode"], { home: dir });
 
-            const skill = readFileSync(join(home, ".config", "opencode", "skills", "kanbn", "SKILL.md"), "utf8");
+            const skill = readFileSync(join(dir, ".config", "opencode", "skills", "kanbn", "SKILL.md"), "utf8");
             assert.equal(skill, renderGlobalSkill(), "global skill must be the board-neutral body");
             for (const forbidden of ["secret-project", "SecretLane", "secret-type", dir]) {
                 assert.ok(!skill.includes(forbidden), `global skill leaked ${JSON.stringify(forbidden)}`);
             }
         } finally {
             rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
         }
     });
 
     test("install --host=opencode targets only opencode", async () => {
         const dir = makeTempDir();
-        const home = makeTempDir();
         try {
-            mkdirSync(join(home, ".config", "opencode"), { recursive: true });
-            mkdirSync(join(home, ".claude"), { recursive: true });
-            await runInstall(["install", dir, "--yes", "--host=opencode"], { home });
+            mkdirSync(join(dir, ".config", "opencode"), { recursive: true });
+            mkdirSync(join(dir, ".claude"), { recursive: true });
+            await runInstall(["install", dir, "--yes", "--host=opencode"], { home: dir });
             // opencode: registered in home config
-            const homeConfig = readJsonLoose(join(home, ".config", "opencode", "opencode.json"));
+            const homeConfig = readJsonLoose(join(dir, ".config", "opencode", "opencode.json"));
             assert.deepEqual(homeConfig.config?.mcp.kanbn, { type: "local", command: ["kanbn-mcp"], enabled: true });
             // claude: NOT registered
-            const claudeConfig = readJsonLoose(join(home, ".claude.json"));
+            const claudeConfig = readJsonLoose(join(dir, ".claude.json"));
             assert.ok(!("kanbn" in (claudeConfig.config?.mcpServers ?? {})));
             // global skills only for opencode
-            assert.ok(existsSync(join(home, ".config", "opencode", "skills", "kanbn", "SKILL.md")));
-            assert.ok(!existsSync(join(home, ".claude", "skills", "kanbn", "SKILL.md")));
+            assert.ok(existsSync(join(dir, ".config", "opencode", "skills", "kanbn", "SKILL.md")));
+            assert.ok(!existsSync(join(dir, ".claude", "skills", "kanbn", "SKILL.md")));
         } finally {
             rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
         }
     });
 
     test("install --host=opencode,claude targets multiple hosts", async () => {
         const dir = makeTempDir();
-        const home = makeTempDir();
         try {
-            mkdirSync(join(home, ".config", "opencode"), { recursive: true });
-            mkdirSync(join(home, ".claude"), { recursive: true });
-            await runInstall(["install", dir, "--yes", "--host=opencode,claude"], { home });
-            const homeConfig = readJsonLoose(join(home, ".config", "opencode", "opencode.json"));
+            mkdirSync(join(dir, ".config", "opencode"), { recursive: true });
+            mkdirSync(join(dir, ".claude"), { recursive: true });
+            await runInstall(["install", dir, "--yes", "--host=opencode,claude"], { home: dir });
+            const homeConfig = readJsonLoose(join(dir, ".config", "opencode", "opencode.json"));
             assert.deepEqual(homeConfig.config?.mcp.kanbn, { type: "local", command: ["kanbn-mcp"], enabled: true });
-            const claudeConfig = readJsonLoose(join(home, ".claude.json"));
+            const claudeConfig = readJsonLoose(join(dir, ".claude.json"));
             assert.deepEqual(claudeConfig.config?.mcpServers, { kanbn: { command: "kanbn-mcp", args: [] } });
-            assert.ok(existsSync(join(home, ".config", "opencode", "skills", "kanbn", "SKILL.md")));
-            assert.ok(existsSync(join(home, ".claude", "skills", "kanbn", "SKILL.md")));
+            assert.ok(existsSync(join(dir, ".config", "opencode", "skills", "kanbn", "SKILL.md")));
+            assert.ok(existsSync(join(dir, ".claude", "skills", "kanbn", "SKILL.md")));
         } finally {
             rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
         }
     });
 
     test("uninstall with no flags removes all hosts entries", async () => {
         const dir = makeTempDir();
-        const home = makeTempDir();
         try {
-            mkdirSync(join(home, ".config", "opencode"), { recursive: true });
-            mkdirSync(join(home, ".claude"), { recursive: true });
-            await runInstall(["install", dir, "--yes"], { home });
-            const output = await captureStdout(() => runUninstall(["uninstall", dir], { home }));
+            mkdirSync(join(dir, ".config", "opencode"), { recursive: true });
+            mkdirSync(join(dir, ".claude"), { recursive: true });
+            await runInstall(["install", dir, "--yes"], { home: dir });
+            const output = await captureStdout(() => runUninstall(["uninstall", dir], { home: dir }));
             assert.match(output, /Removed:/);
             // opencode config cleaned (kanbn entry removed, mcp object may be empty)
-            const homeConfig = readJsonLoose(join(home, ".config", "opencode", "opencode.json"));
+            const homeConfig = readJsonLoose(join(dir, ".config", "opencode", "opencode.json"));
             assert.ok(!("kanbn" in (homeConfig.config?.mcp ?? {})));
             // claude config cleaned (kanbn entry removed, mcpServers object may be empty)
-            const claudeConfig = readJsonLoose(join(home, ".claude.json"));
+            const claudeConfig = readJsonLoose(join(dir, ".claude.json"));
             assert.ok(!("kanbn" in (claudeConfig.config?.mcpServers ?? {})));
             // global skills removed
-            assert.ok(!existsSync(join(home, ".config", "opencode", "skills", "kanbn", "SKILL.md")));
-            assert.ok(!existsSync(join(home, ".claude", "skills", "kanbn", "SKILL.md")));
+            assert.ok(!existsSync(join(dir, ".config", "opencode", "skills", "kanbn", "SKILL.md")));
+            assert.ok(!existsSync(join(dir, ".claude", "skills", "kanbn", "SKILL.md")));
             // no config was written into the project by install, and uninstall created none
             assert.ok(!existsSync(join(dir, ".kanbn", "setup.json")));
-            assert.ok(!existsSync(join(dir, ".kanbn", "kanbn-mcp-config.json")));
         } finally {
             rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
         }
     });
 
@@ -1355,10 +1150,9 @@ describe("install/uninstall --host targeting", () => {
 
     test("uninstall --host=unknown-host errors appropriately", async () => {
         const dir = makeTempDir();
-        const home = makeTempDir();
         try {
-            mkdirSync(join(home, ".config", "opencode"), { recursive: true });
-            await runInstall(["install", dir, "--yes", "--host=opencode"], { home });
+            mkdirSync(join(dir, ".config", "opencode"), { recursive: true });
+            await runInstall(["install", dir, "--yes", "--host=opencode"], { home: dir });
             // uninstall with unknown host
             let threw = false;
             try {
@@ -1369,21 +1163,19 @@ describe("install/uninstall --host targeting", () => {
             }
             assert.ok(threw);
             // opencode config should still exist
-            const homeConfig = readJsonLoose(join(home, ".config", "opencode", "opencode.json"));
+            const homeConfig = readJsonLoose(join(dir, ".config", "opencode", "opencode.json"));
             assert.deepEqual(homeConfig.config?.mcp.kanbn, { type: "local", command: ["kanbn-mcp"], enabled: true });
         } finally {
             rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
         }
     });
 
     test("install --check with no flags reports all detected hosts", async () => {
         const dir = makeTempDir();
-        const home = makeTempDir();
         try {
-            mkdirSync(join(home, ".config", "opencode"), { recursive: true });
-            mkdirSync(join(home, ".claude"), { recursive: true });
-            const output = await captureStdout(() => runInstall(["install", dir, "--check"], { home }));
+            mkdirSync(join(dir, ".config", "opencode"), { recursive: true });
+            mkdirSync(join(dir, ".claude"), { recursive: true });
+            const output = await captureStdout(() => runInstall(["install", dir, "--check"], { home: dir }));
             assert.match(output, /MCP registration/);
             assert.match(output, /opencode/);
             assert.match(output, /claude/);
@@ -1392,24 +1184,21 @@ describe("install/uninstall --host targeting", () => {
             assert.match(output, /claude/);
         } finally {
             rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
         }
     });
 
     test("install --dry-run with no flags plans for all detected hosts", async () => {
         const dir = makeTempDir();
-        const home = makeTempDir();
         try {
-            mkdirSync(join(home, ".config", "opencode"), { recursive: true });
-            mkdirSync(join(home, ".claude"), { recursive: true });
-            const output = await captureStdout(() => runInstall(["install", dir, "--dry-run"], { home }));
+            mkdirSync(join(dir, ".config", "opencode"), { recursive: true });
+            mkdirSync(join(dir, ".claude"), { recursive: true });
+            const output = await captureStdout(() => runInstall(["install", dir, "--dry-run"], { home: dir }));
             assert.match(output, /would register.*opencode/i);
             assert.match(output, /would register.*claude/i);
             assert.match(output, /SKILL\.md.*opencode/i);
             assert.match(output, /SKILL\.md.*claude/i);
         } finally {
             rmSync(dir, { recursive: true, force: true });
-            rmSync(home, { recursive: true, force: true });
         }
     });
 });

@@ -201,7 +201,7 @@ kanbn-mcp install --mcp              # also register MCP server in client config
 kanbn-mcp setup
 ```
 
-The questions (all with defaults — Enter accepts, and re-runs amend rather than re-ask from scratch):
+The questions (all with defaults — Enter accepts; each run is independent):
 
 - board columns and what each means
 - type tags: `bug` / `feature` / `documentation` / `spike` (each with a description)
@@ -231,21 +231,18 @@ The answers render into **one canonical guidance body**, written to the project'
 
 The per-user side lives in `$HOME` and is `install`'s job: board-neutral global skills for **detected hosts only** (`~/.config/opencode/skills/kanbn/SKILL.md`, `~/.claude/skills/kanbn/SKILL.md`, `~/.cline/skills/kanbn/SKILL.md`, `~/.copilot/skills/kanbn/SKILL.md`). Nothing is ever written for an agent that isn't installed.
 
-Answers persist to `$HOME/.kanbn/kanbn-mcp-config.json` as **configuration only** — no install log, and no config file inside the project itself (a board holds only board files). The file carries the global default answers plus per-project overrides keyed by the project root; resolution is per-field (`defaults ← global answers ← project overrides`). Re-runs amend instead of duplicating, and `kanbn-mcp uninstall` recomputes everything it should remove from that config plus host detection (nothing to go stale) while deliberately leaving the config itself behind.
-
 ### Flags for `kanbn-mcp setup`
 
 | Flag | Effect |
 | --- | --- |
-| `--yes` | non-interactive: accept defaults (or amend persisted answers) |
+| `--yes` | non-interactive: accept defaults |
 | `--json <file>` | import answers from a JSON file (non-interactive) |
-| `--project` | amend this project's overrides in the global config, seeded from the global defaults; the global answers and the project section never write each other |
 | `--host=<slugs>` | additionally emit that host's own project file (comma-separated: `opencode\|claude\|windsurf\|cline\|devin\|copilot\|cursor\|continue\|roo\|aider\|gemini-cli\|codex`); `AGENTS.md` is written either way |
 | `--repo-only` | write repo files only (the default) |
 | `--list` | list detected clients and target files; change nothing |
 | `--dry-run` | show what would be written; change nothing |
 | `--print` | print the canonical guidance + manual install instructions for any client; change nothing |
-| `--check` | report the recomputed guidance targets from the config (read-only; no state file) |
+| `--check` | report the recomputed guidance targets from defaults (read-only) |
 
 The canonical body is client-neutral — it names only kanbn-mcp MCP tools, never a specific AI. `kanbn-mcp setup --print` gives copy-paste install instructions for any client, including ones setup does not know about (e.g. a future host): point its MCP config at the `kanbn-mcp` command and drop the printed prose into wherever that client reads rules.
 
