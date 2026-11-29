@@ -108,12 +108,40 @@ const SUBTASKS_SECTION = `## Sub-tasks
 
 Put sub-task breakdowns in the \`subTasks\` array when creating or editing tasks — never as bullet lists in description. Bullets in description are invisible to the board.
 
-Sub-tasks replace as a whole collection. To tick one off (or reopen it), resend
-the FULL \`subTasks\` array — every entry with its \`"text"\` and its \`"completed"\` flag.
-An entry with no text is rejected, because it would blank the sub-task it
-replaced.
+### Updating sub-task completion — REQUIRED procedure
 
-**Always read the current task first** (\`kanbn_get_task\`) before editing sub-tasks. The tool replaces the entire collection; omitting entries you didn't intend to change will delete them.`;
+When you need to change the \`completed\` flag on any sub-task, follow these steps **in order**:
+
+1. Call \`kanbn_get_task\` with the task's ID
+2. Extract the full \`subTasks\` array from the response
+3. Build a new \`subTasks\` array with **every** entry, including both \`"text"\` and \`"completed"\`
+4. Call \`kanbn_edit_task\` with the complete \`subTasks\` array
+
+**Example:**
+
+\`\`\`
+// Step 1: Read the current task
+kanbn_get_task({ taskId: "my-task" })
+// → returns { subTasks: [{ text: "Do A", completed: false }, ...] }
+
+// Step 2-3: Build full array (EVERY entry needs text + completed)
+const newSubTasks = [
+  { text: "Do A", completed: true },   // changed
+  { text: "Do B", completed: false },  // unchanged
+];
+
+// Step 4: Write the complete array
+kanbn_edit_task({ taskId: "my-task", subTasks: newSubTasks });
+\`\`\`
+
+⚠️ **NEVER send only \`{ completed: true }\` without \`"text"\`. The edit will be rejected.**
+
+### Creating tasks with sub-tasks
+
+When creating a task with sub-tasks, include the full \`subTasks\` array in the creation call. Each entry must have a \`"text"\` field (required) and an optional \`"completed"\` flag (defaults to \`false\`).
+
+Sub-tasks replace as a whole collection on every edit. To tick one off (or reopen it), resend the FULL \`subTasks\` array — every entry with its \`"text"\` and its \`"completed"\` flag.
+An entry with no text is rejected, because it would blank the sub-task it replaced.`;
 
 const RELATIONS_BULLETS = `- A depends-on B  =>  also add B blocks A
 - X duplicate-of Y  =>  also add Y duplicated-by X

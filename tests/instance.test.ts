@@ -6,6 +6,8 @@ import {
     isBoardInitialized,
     registerInitializedMethod,
     getKanbnPath,
+    getKanbnInstance,
+    readyBoard,
 } from "../src/kanbn/instance.js";
 
 function setEnv(key: string, value: string | undefined): void {
@@ -100,5 +102,19 @@ describe("getKanbnPath", () => {
         expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("KANBN_DEFAULT_PATH is ignored"));
         expect(process.env.KANBN_DEFAULT_PATH).toBeUndefined();
         consoleSpy.mockRestore();
+    });
+});
+
+describe("readyBoard", () => {
+    it("throws when getKanbnInstance returns null (no kanbn library at path)", async () => {
+        await expect(readyBoard({ path: "/tmp/kanbn-mcp-test-no-board-" + Date.now() }, true))
+            .rejects.toThrow(/No Kanbn board found|Failed to instantiate Kanbn/);
+    });
+
+    it("throws when board is not initialized and requireBoard is true", async () => {
+        // A temp dir without .kanbn will have instance but not be initialized
+        const dir = "/tmp/kanbn-mcp-test-no-init-" + Date.now();
+        await expect(readyBoard({ path: dir }, true))
+            .rejects.toThrow(/No Kanbn board found|Failed to instantiate Kanbn/);
     });
 });

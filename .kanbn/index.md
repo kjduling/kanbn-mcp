@@ -18,9 +18,6 @@ completedColumns:
 
 ## In Progress
 
-- [increase-code-coverage-to-meet-vitest-thresholds-90-85-90-90](tasks/increase-code-coverage-to-meet-vitest-thresholds-90-85-90-90.md)
-- [investigate-why-qwen-struggles-to-update-sub-tasks-via-kanbn-edit-task](tasks/investigate-why-qwen-struggles-to-update-sub-tasks-via-kanbn-edit-task.md)
-
 ## Done
 
 - [split-kanbn-mcp-setup-into-install-and-setup](tasks/split-kanbn-mcp-setup-into-install-and-setup.md)
@@ -41,5 +38,7 @@ completedColumns:
 - [make-kanbn-mcp-uninstall-and-check-deterministic-drop-written-registered-state-from-the-config](tasks/make-kanbn-mcp-uninstall-and-check-deterministic-drop-written-registered-state-from-the-config.md)
 - [move-board-config-to-home-kanbn-kanbn-mcp-config-json-with-per-field-project-override](tasks/move-board-config-to-home-kanbn-kanbn-mcp-config-json-with-per-field-project-override.md)
 - [migrate-test-runner-from-tsx-c8-to-vitest-with-coverage-thresholds](tasks/migrate-test-runner-from-tsx-c8-to-vitest-with-coverage-thresholds.md)
+- [increase-code-coverage-to-meet-vitest-thresholds-90-85-90-90](tasks/increase-code-coverage-to-meet-vitest-thresholds-90-85-90-90.md)
+- [investigate-why-qwen-struggles-to-update-sub-tasks-via-kanbn-edit-task](tasks/investigate-why-qwen-struggles-to-update-sub-tasks-via-kanbn-edit-task.md)
 
 ## Blocked

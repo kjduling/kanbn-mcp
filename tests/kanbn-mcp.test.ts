@@ -1090,6 +1090,50 @@ describe("kanbn_search", () => {
             rmSync(dir, { recursive: true, force: true });
         }
     });
+
+    test("rejects array filters", async () => {
+        const dir = makeTempDir();
+
+        try {
+            await handleToolCall("kanbn_init_board", {
+                path: dir,
+                name: "Array Filters Board",
+                columns: ["Backlog", "Done"],
+            });
+
+            await assert.rejects(
+                handleToolCall("kanbn_search", {
+                    path: dir,
+                    filters: ["bad"],
+                }),
+                /Invalid filters: expected an object, received array/
+            );
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    test("rejects date filter with wrong type", async () => {
+        const dir = makeTempDir();
+
+        try {
+            await handleToolCall("kanbn_init_board", {
+                path: dir,
+                name: "Date Filter Board",
+                columns: ["Backlog", "Done"],
+            });
+
+            await assert.rejects(
+                handleToolCall("kanbn_search", {
+                    path: dir,
+                    filters: { due: true },
+                }),
+                /Invalid filter: "due" must be a date/
+            );
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
 });
 
 describe("kanbn_contributors", () => {
@@ -1514,6 +1558,21 @@ describe("kanbn_burndown", () => {
             await assert.rejects(
                 handleToolCall("kanbn_burndown", { path: dir }),
                 /Failed to get burndown data: .*no startedColumns/
+            );
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    test("rejects an invalid normalise mode", async () => {
+        const dir = makeTempDir();
+
+        try {
+            await initBurndownBoard(dir);
+
+            await assert.rejects(
+                handleToolCall("kanbn_burndown", { path: dir, normalise: "invalid" }),
+                /Invalid normalise mode: "invalid"/
             );
         } finally {
             rmSync(dir, { recursive: true, force: true });
