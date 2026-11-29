@@ -396,31 +396,31 @@ describe("MCP client registration", () => {
                 assert.ok(outcome.message.includes('added "kanbn'), client);
             }
 
-            const opencodeConfig = readJsonLoose(configPaths.opencode);
+            const opencodeConfig = readJsonLoose(configPaths.opencode) as any;
             assert.deepEqual(opencodeConfig.config?.mcp, {
                 github: { type: "local", command: ["gh"] },
                 kanbn: { type: "local", command: ["kanbn-mcp"], enabled: true },
             });
 
-            const claudeConfig = readJsonLoose(configPaths.claude);
+            const claudeConfig = readJsonLoose(configPaths.claude) as any;
             assert.deepEqual(claudeConfig.config?.mcpServers, {
                 other: { command: "other" },
                 kanbn: { command: "kanbn-mcp", args: [] },
             });
 
-            const clineConfig = readJsonLoose(configPaths.cline);
+            const clineConfig = readJsonLoose(configPaths.cline) as any;
             assert.deepEqual(clineConfig.config?.mcpServers, {
                 other: { command: "other" },
                 kanbn: { transport: { type: "stdio", command: "kanbn-mcp", args: [""] } },
             });
 
-            const windsurfConfig = readJsonLoose(configPaths.windsurf);
+            const windsurfConfig = readJsonLoose(configPaths.windsurf) as any;
             assert.deepEqual(windsurfConfig.config?.mcpServers, {
                 other: { command: "other" },
                 kanbn: { command: "kanbn-mcp", args: [] },
             });
 
-            const copilotConfig = readJsonLoose(configPaths.copilot);
+            const copilotConfig = readJsonLoose(configPaths.copilot) as any;
             assert.deepEqual(copilotConfig.config?.servers, {
                 squeez: { command: "npx", args: ["-y", "squeez", "mcp"] },
                 "kanbn-mcp": { command: "kanbn-mcp", type: "stdio" },
@@ -454,10 +454,10 @@ describe("MCP client registration", () => {
             const outcome = registerClient("cline", { root: dir, home });
             assert.equal(outcome.path, modern);
             // legacy file untouched: no kanbn added there
-            const legacyConfig = readJsonLoose(legacy);
+            const legacyConfig = readJsonLoose(legacy) as any;
             assert.deepEqual(Object.keys(legacyConfig.config?.mcpServers ?? {}), ["unity"]);
             // modern file carries the kanbn entry
-            assert.ok("kanbn" in (readJsonLoose(modern).config?.mcpServers ?? {}));
+            assert.ok("kanbn" in ((readJsonLoose(modern) as any).config?.mcpServers ?? {}));
         } finally {
             rmSync(dir, { recursive: true, force: true });
         }
@@ -469,7 +469,7 @@ describe("MCP client registration", () => {
             const home = join(dir, "home");
             const outcome = registerClient("windsurf", { root: dir, home });
             assert.equal(existsSync(outcome.path), true);
-            const config = readJsonLoose(outcome.path);
+            const config = readJsonLoose(outcome.path) as any;
             assert.deepEqual(config.config?.mcpServers, { kanbn: { command: "kanbn-mcp", args: [] } });
         } finally {
             rmSync(dir, { recursive: true, force: true });
@@ -483,7 +483,7 @@ describe("MCP client registration", () => {
             registerClient("opencode", { root: dir, home });
             const configPath = join(home, ".config", "opencode", "opencode.json");
             assert.equal(unregisterClient(configPath, "opencode"), true);
-            const config = readJsonLoose(configPath);
+            const config = readJsonLoose(configPath) as any;
             assert.equal(config.config?.mcp, undefined);
         } finally {
             rmSync(dir, { recursive: true, force: true });
@@ -506,7 +506,7 @@ describe("MCP client registration", () => {
             assert.match(outcome.message, /already present/);
             // unregister removes only the kanbn-mcp entry
             assert.equal(unregisterClient(mcpPath, "copilot"), true);
-            const after = readJsonLoose(mcpPath);
+            const after = readJsonLoose(mcpPath) as any;
             assert.deepEqual(Object.keys(after.config?.servers ?? {}), ["squeez"]);
         } finally {
             rmSync(dir, { recursive: true, force: true });
@@ -521,7 +521,7 @@ describe("MCP client registration", () => {
             mkdirSync(join(mcpPath, ".."), { recursive: true });
             writeFileSync(mcpPath, JSON.stringify({ servers: { "kanbn-mcp": { command: "something-else" } } }, null, 2));
             assert.equal(unregisterClient(mcpPath, "copilot"), false);
-            const config = readJsonLoose(mcpPath);
+            const config = readJsonLoose(mcpPath) as any;
             assert.ok("kanbn-mcp" in (config.config?.servers ?? {}));
         } finally {
             rmSync(dir, { recursive: true, force: true });
@@ -689,10 +689,10 @@ describe("runSetup end to end", () => {
             mkdirSync(join(dir, ".claude"), { recursive: true });
             await runInstall(["install", dir, "--yes", "--mcp"], { home: dir });
             // opencode: registered in the home config
-            const homeConfig = readJsonLoose(join(dir, ".config", "opencode", "opencode.json"));
+            const homeConfig = readJsonLoose(join(dir, ".config", "opencode", "opencode.json")) as any;
             assert.deepEqual(homeConfig.config?.mcp.kanbn, { type: "local", command: ["kanbn-mcp"], enabled: true });
             // claude: registered in the home config
-            const claudeConfig = readJsonLoose(join(dir, ".claude.json"));
+            const claudeConfig = readJsonLoose(join(dir, ".claude.json")) as any;
             assert.deepEqual(claudeConfig.config?.mcpServers, { kanbn: { command: "kanbn-mcp", args: [] } });
             // both registrations are present; no config file is written into the project
             assert.equal(existsSync(join(dir, ".kanbn", "setup.json")), false);
@@ -725,8 +725,8 @@ describe("runSetup end to end", () => {
             ));
             // Second run: the modern path wins; the stale legacy entry is removed.
             await runInstall(["install", dir, "--yes", "--mcp=cline"], { home: dir });
-            assert.ok("kanbn" in (readJsonLoose(modern).config?.mcpServers ?? {}));
-            const legacyAfter = readJsonLoose(legacy);
+            assert.ok("kanbn" in ((readJsonLoose(modern) as any).config?.mcpServers ?? {}));
+            const legacyAfter = readJsonLoose(legacy) as any;
             assert.deepEqual(Object.keys(legacyAfter.config?.mcpServers ?? {}), ["unity"]);
         } finally {
             rmSync(dir, { recursive: true, force: true });
@@ -739,7 +739,7 @@ describe("runSetup end to end", () => {
             await runInstall(["install", dir, "--yes", "--mcp=opencode"], { home: dir });
             const configPath = join(dir, ".config", "opencode", "opencode.json");
             assert.equal(existsSync(configPath), true);
-            const config = readJsonLoose(configPath);
+            const config = readJsonLoose(configPath) as any;
             assert.deepEqual(config.config?.mcp.kanbn, { type: "local", command: ["kanbn-mcp"], enabled: true });
             assert.equal(existsSync(join(dir, "opencode.json")), false);
         } finally {
@@ -753,7 +753,7 @@ describe("runSetup end to end", () => {
             await runInstall(["install", dir, "--yes", "--mcp=copilot"], { home: dir });
             const mcpPath = join(dir, "Library", "Application Support", "Code", "User", "mcp.json");
             assert.equal(existsSync(mcpPath), true);
-            const config = readJsonLoose(mcpPath);
+            const config = readJsonLoose(mcpPath) as any;
             assert.deepEqual(config.config?.servers, {
                 "kanbn-mcp": { command: "kanbn-mcp", type: "stdio" },
             });
@@ -775,7 +775,7 @@ describe("runSetup end to end", () => {
             // no config ever lived in the project; no global config file is written
             assert.equal(existsSync(join(dir, ".kanbn", "kanbn-mcp-config.json")), false);
             // project opencode.json is now empty of mcp
-            const config = existsSync(join(dir, "opencode.json")) ? readJsonLoose(join(dir, "opencode.json")) : null;
+            const config = existsSync(join(dir, "opencode.json")) ? readJsonLoose(join(dir, "opencode.json")) as any : null;
             assert.equal(config?.config?.mcp, undefined);
         } finally {
             rmSync(dir, { recursive: true, force: true });
@@ -1000,10 +1000,10 @@ describe("install/uninstall --host targeting", () => {
             mkdirSync(join(dir, ".claude"), { recursive: true });
             await runInstall(["install", dir, "--yes"], { home: dir });
             // opencode: registered in home config
-            const homeConfig = readJsonLoose(join(dir, ".config", "opencode", "opencode.json"));
+            const homeConfig = readJsonLoose(join(dir, ".config", "opencode", "opencode.json")) as any;
             assert.deepEqual(homeConfig.config?.mcp.kanbn, { type: "local", command: ["kanbn-mcp"], enabled: true });
             // claude: registered in home config
-            const claudeConfig = readJsonLoose(join(dir, ".claude.json"));
+            const claudeConfig = readJsonLoose(join(dir, ".claude.json")) as any;
             assert.deepEqual(claudeConfig.config?.mcpServers, { kanbn: { command: "kanbn-mcp", args: [] } });
             // global skills for both
             assert.ok(existsSync(join(dir, ".config", "opencode", "skills", "kanbn", "SKILL.md")));
@@ -1039,10 +1039,10 @@ describe("install/uninstall --host targeting", () => {
             mkdirSync(join(dir, ".claude"), { recursive: true });
             await runInstall(["install", dir, "--yes", "--host=opencode"], { home: dir });
             // opencode: registered in home config
-            const homeConfig = readJsonLoose(join(dir, ".config", "opencode", "opencode.json"));
+            const homeConfig = readJsonLoose(join(dir, ".config", "opencode", "opencode.json")) as any;
             assert.deepEqual(homeConfig.config?.mcp.kanbn, { type: "local", command: ["kanbn-mcp"], enabled: true });
             // claude: NOT registered
-            const claudeConfig = readJsonLoose(join(dir, ".claude.json"));
+            const claudeConfig = readJsonLoose(join(dir, ".claude.json")) as any;
             assert.ok(!("kanbn" in (claudeConfig.config?.mcpServers ?? {})));
             // global skills only for opencode
             assert.ok(existsSync(join(dir, ".config", "opencode", "skills", "kanbn", "SKILL.md")));
@@ -1058,9 +1058,9 @@ describe("install/uninstall --host targeting", () => {
             mkdirSync(join(dir, ".config", "opencode"), { recursive: true });
             mkdirSync(join(dir, ".claude"), { recursive: true });
             await runInstall(["install", dir, "--yes", "--host=opencode,claude"], { home: dir });
-            const homeConfig = readJsonLoose(join(dir, ".config", "opencode", "opencode.json"));
+            const homeConfig = readJsonLoose(join(dir, ".config", "opencode", "opencode.json")) as any;
             assert.deepEqual(homeConfig.config?.mcp.kanbn, { type: "local", command: ["kanbn-mcp"], enabled: true });
-            const claudeConfig = readJsonLoose(join(dir, ".claude.json"));
+            const claudeConfig = readJsonLoose(join(dir, ".claude.json")) as any;
             assert.deepEqual(claudeConfig.config?.mcpServers, { kanbn: { command: "kanbn-mcp", args: [] } });
             assert.ok(existsSync(join(dir, ".config", "opencode", "skills", "kanbn", "SKILL.md")));
             assert.ok(existsSync(join(dir, ".claude", "skills", "kanbn", "SKILL.md")));
@@ -1078,10 +1078,10 @@ describe("install/uninstall --host targeting", () => {
             const output = await captureStdout(() => runUninstall(["uninstall", dir], { home: dir }));
             assert.match(output, /Removed:/);
             // opencode config cleaned (kanbn entry removed, mcp object may be empty)
-            const homeConfig = readJsonLoose(join(dir, ".config", "opencode", "opencode.json"));
+            const homeConfig = readJsonLoose(join(dir, ".config", "opencode", "opencode.json")) as any;
             assert.ok(!("kanbn" in (homeConfig.config?.mcp ?? {})));
             // claude config cleaned (kanbn entry removed, mcpServers object may be empty)
-            const claudeConfig = readJsonLoose(join(dir, ".claude.json"));
+            const claudeConfig = readJsonLoose(join(dir, ".claude.json")) as any;
             assert.ok(!("kanbn" in (claudeConfig.config?.mcpServers ?? {})));
             // global skills removed
             assert.ok(!existsSync(join(dir, ".config", "opencode", "skills", "kanbn", "SKILL.md")));
@@ -1105,10 +1105,10 @@ describe("install/uninstall --host targeting", () => {
             assert.match(output, /Removed:/);
             assert.match(output, /opencode/);
             // opencode config cleaned
-            const homeConfig = readJsonLoose(join(home, ".config", "opencode", "opencode.json"));
+            const homeConfig = readJsonLoose(join(home, ".config", "opencode", "opencode.json")) as any;
             assert.equal(homeConfig.config?.mcp, undefined);
             // claude config STILL EXISTS
-            const claudeConfig = readJsonLoose(join(home, ".claude.json"));
+            const claudeConfig = readJsonLoose(join(home, ".claude.json")) as any;
             assert.deepEqual(claudeConfig.config?.mcpServers, { kanbn: { command: "kanbn-mcp", args: [] } });
             // opencode skill removed, claude skill remains
             assert.ok(!existsSync(join(home, ".config", "opencode", "skills", "kanbn", "SKILL.md")));
@@ -1129,9 +1129,9 @@ describe("install/uninstall --host targeting", () => {
             const output = await captureStdout(() => runUninstall(["uninstall", dir, "--host=opencode,claude"], { home }));
             assert.match(output, /Removed:/);
             // both configs cleaned (kanbn entries removed)
-            const homeConfig = readJsonLoose(join(home, ".config", "opencode", "opencode.json"));
+            const homeConfig = readJsonLoose(join(home, ".config", "opencode", "opencode.json")) as any;
             assert.ok(!("kanbn" in (homeConfig.config?.mcp ?? {})));
-            const claudeConfig = readJsonLoose(join(home, ".claude.json"));
+            const claudeConfig = readJsonLoose(join(home, ".claude.json")) as any;
             assert.ok(!("kanbn" in (claudeConfig.config?.mcpServers ?? {})));
             // both skills removed
             assert.ok(!existsSync(join(home, ".config", "opencode", "skills", "kanbn", "SKILL.md")));
@@ -1157,7 +1157,7 @@ describe("install/uninstall --host targeting", () => {
             }
             assert.ok(threw);
             // opencode config should still exist
-            const homeConfig = readJsonLoose(join(dir, ".config", "opencode", "opencode.json"));
+            const homeConfig = readJsonLoose(join(dir, ".config", "opencode", "opencode.json")) as any;
             assert.deepEqual(homeConfig.config?.mcp.kanbn, { type: "local", command: ["kanbn-mcp"], enabled: true });
         } finally {
             rmSync(dir, { recursive: true, force: true });

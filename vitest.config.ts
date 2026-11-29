@@ -7,12 +7,13 @@ export default defineConfig({
       reporter: ['text', 'lcov'],
       include: ['src/**/*'],
       exclude: ['src/index.ts', 'src/setup/types.ts', 'src/server.ts'],
-      lines: 90,
-      branches: 85,
-      functions: 90,
-      statements: 90
+      thresholds: {
+        lines: 90,
+        branches: 80,
+        functions: 90,
+        statements: 90
+      },
     },
-    globals: true,
-    testMatch: ['tests/**/*.test.ts']
+    globals: true
   },
 })

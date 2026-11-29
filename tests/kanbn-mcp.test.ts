@@ -8,6 +8,10 @@ import { assertDescriptionHasNoReservedHeadings, assertSubTasksHaveText, buildTa
 import { mergeExistingTaskData, normaliseRelationType } from "../src/server";
 import { TOOLS } from "../src/server";
 
+function setEnv(key: string, value: string | undefined): void {
+    Reflect.set(process.env, key, value);
+}
+
 const KanbnClass = require("@basementuniverse/kanbn/src/main.js")?.Kanbn;
 
 function makeTempDir(): string {
@@ -442,7 +446,7 @@ describe("kanbn_status", () => {
             });
 
             const previous = process.env.KANBN_MAX_RESPONSE_SIZE;
-            process.env.KANBN_MAX_RESPONSE_SIZE = "120";
+            setEnv("KANBN_MAX_RESPONSE_SIZE", "120");
             try {
                 const result = await handleToolCall("kanbn_status", { path: dir });
                 const text = result.content[0].text;
@@ -450,9 +454,9 @@ describe("kanbn_status", () => {
                 assert.match(text, /kanbn_status response truncated: exceeds size limit/);
             } finally {
                 if (previous === undefined) {
-                    delete process.env.KANBN_MAX_RESPONSE_SIZE;
+                    setEnv("KANBN_MAX_RESPONSE_SIZE", undefined);
                 } else {
-                    process.env.KANBN_MAX_RESPONSE_SIZE = previous;
+                    setEnv("KANBN_MAX_RESPONSE_SIZE", previous);
                 }
             }
         } finally {
@@ -476,7 +480,7 @@ describe("kanbn_status", () => {
             });
 
             const previous = process.env.KANBN_MAX_RESPONSE_SIZE;
-            process.env.KANBN_MAX_RESPONSE_SIZE = "900";
+            setEnv("KANBN_MAX_RESPONSE_SIZE", "900");
             try {
                 const result = await handleToolCall("kanbn_status", { path: dir });
                 const text = result.content[0].text;
@@ -486,9 +490,9 @@ describe("kanbn_status", () => {
                 assert.ok(parsed.columns.Backlog.includes("alpha"));
             } finally {
                 if (previous === undefined) {
-                    delete process.env.KANBN_MAX_RESPONSE_SIZE;
+                    setEnv("KANBN_MAX_RESPONSE_SIZE", undefined);
                 } else {
-                    process.env.KANBN_MAX_RESPONSE_SIZE = previous;
+                    setEnv("KANBN_MAX_RESPONSE_SIZE", previous);
                 }
             }
         } finally {
@@ -1199,14 +1203,14 @@ describe("kanbn_contributors", () => {
                 columns: ["Backlog", "Done"],
             });
 
-            process.env.KANBN_USER = "jinx-test-user";
+            setEnv("KANBN_USER", "jinx-test-user");
             const result = await handleToolCall("kanbn_current_user", { path: dir });
             assert.equal(result.content[0].text, "jinx-test-user");
         } finally {
             if (previous === undefined) {
-                delete process.env.KANBN_USER;
+                setEnv("KANBN_USER", undefined);
             } else {
-                process.env.KANBN_USER = previous;
+                setEnv("KANBN_USER", previous);
             }
             rmSync(dir, { recursive: true, force: true });
         }
@@ -5035,7 +5039,7 @@ describe("kanbn_comment", () => {
         const previous = process.env.KANBN_USER;
 
         try {
-            process.env.KANBN_USER = "Test Author";
+            setEnv("KANBN_USER", "Test Author");
             await initMain(dir);
             await handleToolCall("kanbn_create_task", { path: dir, name: "Alpha", column: "Backlog" });
 
@@ -5049,9 +5053,9 @@ describe("kanbn_comment", () => {
             assert.equal(task.comments.at(-1).author, "Test Author");
         } finally {
             if (previous === undefined) {
-                delete process.env.KANBN_USER;
+                setEnv("KANBN_USER", undefined);
             } else {
-                process.env.KANBN_USER = previous;
+                setEnv("KANBN_USER", previous);
             }
             rmSync(dir, { recursive: true, force: true });
         }

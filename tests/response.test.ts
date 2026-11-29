@@ -1,34 +1,38 @@
 import { describe, it, expect } from "vitest";
 import { getMaxResponseSize, truncateResponse, textResponse, jsonResponse, rethrowOperationError, TRUNCATED_RESPONSE_MARKER } from "../src/kanbn/response.js";
 
+function setEnv(key: string, value: string | undefined): void {
+    Reflect.set(process.env, key, value);
+}
+
 describe("getMaxResponseSize", () => {
     it("returns default when env is unset", () => {
-        delete process.env.KANBN_MAX_RESPONSE_SIZE;
+        setEnv("KANBN_MAX_RESPONSE_SIZE", undefined);
         expect(getMaxResponseSize()).toBe(100 * 1024);
     });
 
     it("returns custom value from env", () => {
-        process.env.KANBN_MAX_RESPONSE_SIZE = "50000";
+        setEnv("KANBN_MAX_RESPONSE_SIZE", "50000");
         expect(getMaxResponseSize()).toBe(50000);
-        delete process.env.KANBN_MAX_RESPONSE_SIZE;
+        setEnv("KANBN_MAX_RESPONSE_SIZE", undefined);
     });
 
     it("returns default for invalid env value", () => {
-        process.env.KANBN_MAX_RESPONSE_SIZE = "not-a-number";
+        setEnv("KANBN_MAX_RESPONSE_SIZE", "not-a-number");
         expect(getMaxResponseSize()).toBe(100 * 1024);
-        delete process.env.KANBN_MAX_RESPONSE_SIZE;
+        setEnv("KANBN_MAX_RESPONSE_SIZE", undefined);
     });
 
     it("returns default for negative env value", () => {
-        process.env.KANBN_MAX_RESPONSE_SIZE = "-100";
+        setEnv("KANBN_MAX_RESPONSE_SIZE", "-100");
         expect(getMaxResponseSize()).toBe(100 * 1024);
-        delete process.env.KANBN_MAX_RESPONSE_SIZE;
+        setEnv("KANBN_MAX_RESPONSE_SIZE", undefined);
     });
 
     it("returns default for zero env value", () => {
-        process.env.KANBN_MAX_RESPONSE_SIZE = "0";
+        setEnv("KANBN_MAX_RESPONSE_SIZE", "0");
         expect(getMaxResponseSize()).toBe(100 * 1024);
-        delete process.env.KANBN_MAX_RESPONSE_SIZE;
+        setEnv("KANBN_MAX_RESPONSE_SIZE", undefined);
     });
 });
 

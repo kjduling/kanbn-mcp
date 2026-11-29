@@ -8,6 +8,10 @@ import {
     getKanbnPath,
 } from "../src/kanbn/instance.js";
 
+function setEnv(key: string, value: string | undefined): void {
+    Reflect.set(process.env, key, value);
+}
+
 describe("getIndexMethod", () => {
     it("returns instance.getIndex when present", () => {
         expect(getIndexMethod({ getIndex: vi.fn() })).toBeDefined();
@@ -90,7 +94,7 @@ describe("getKanbnPath", () => {
     });
 
     it("warns and deletes KANBN_DEFAULT_PATH env var", () => {
-        process.env.KANBN_DEFAULT_PATH = "/wrong/path";
+        setEnv("KANBN_DEFAULT_PATH", "/wrong/path");
         const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
         getKanbnPath();
         expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("KANBN_DEFAULT_PATH is ignored"));

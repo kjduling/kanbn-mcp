@@ -239,7 +239,7 @@ const FENCE_REGEX = /^ {0,3}(`{3,}|~{3,})(.*)$/;
  * @returns {boolean} True when the line opens a fence
  */
 function isFenceStart(fenceMatch: RegExpMatchArray): boolean {
-    return fenceMatch[1][0] !== "`" || fenceMatch[2].indexOf("`") === -1;
+    return fenceMatch[1].charAt(0) !== "`" || fenceMatch[2].indexOf("`") === -1;
 }
 
 /**
@@ -252,7 +252,7 @@ function isFenceStart(fenceMatch: RegExpMatchArray): boolean {
 function isFenceEnd(fenceMatch: RegExpMatchArray | null, fence: { char: string; length: number; }): boolean {
     return (
         fenceMatch !== null &&
-        fenceMatch[1][0] === fence.char &&
+        fenceMatch[1].charAt(0) === fence.char &&
         fenceMatch[1].length >= fence.length &&
         fenceMatch[2].trim() === ""
     );
@@ -278,7 +278,7 @@ export function findReservedHeadingInDescription(description: string): string | 
         const fenceMatch = line.match(FENCE_REGEX);
         if (fence === null) {
             if (fenceMatch && isFenceStart(fenceMatch)) {
-                fence = { char: fenceMatch[1][0], length: fenceMatch[1].length };
+                fence = { char: fenceMatch[1].charAt(0), length: fenceMatch[1].length };
                 continue;
             }
             const headingMatch = line.match(HEADING_REGEX);
