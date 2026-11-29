@@ -54,11 +54,6 @@ Create tickets with kanbn_create_task. Always:
   - unit test requirements ("add a test for ...")
 - set assigned, due, started, and progress whenever you know them
 
-Sub-tasks replace as a whole collection. To tick one off (or reopen it), resend
-the FULL subTasks array - every entry with its "text" and its "completed" flag.
-An entry with no text is rejected, because it would blank the sub-task it
-replaced.
-
 Bullets in description are invisible to the board: they don't render, aren't
 tracked, and don't count in kanbn_search.
 
@@ -68,6 +63,17 @@ or "## History". Kanbn treats such a heading as the real section wherever it
 appears, silently truncating the description and re-parsing what follows. The
 write is rejected; show a heading like that demoted ("### Sub-tasks") or inside
 a fenced code block instead.
+
+## Sub-tasks
+
+Put sub-task breakdowns in the `subTasks` array when creating or editing tasks — never as bullet lists in description. Bullets in description are invisible to the board.
+
+Sub-tasks replace as a whole collection. To tick one off (or reopen it), resend
+the FULL `subTasks` array — every entry with its `"text"` and its `"completed"` flag.
+An entry with no text is rejected, because it would blank the sub-task it
+replaced.
+
+**Always read the current task first** (`kanbn_get_task`) before editing sub-tasks. The tool replaces the entire collection; omitting entries you didn't intend to change will delete them.
 
 ## Relations - link tickets
 

@@ -11,16 +11,15 @@ completedColumns:
 
 - [directed-relation-hygiene-depends-on-blocks-edges-should-mirror-on-both-tasks-guidance-and-or-audit-mirroring](tasks/directed-relation-hygiene-depends-on-blocks-edges-should-mirror-on-both-tasks-guidance-and-or-audit-mirroring.md)
 - [guidance-validation-for-free-form-fields-tags-priority-custom-fields-so-ai-clients-use-them-consistently](tasks/guidance-validation-for-free-form-fields-tags-priority-custom-fields-so-ai-clients-use-them-consistently.md)
-- [determine-why-qwen-often-cannot-update-a-subtask](tasks/determine-why-qwen-often-cannot-update-a-subtask.md)
 
 ## Todo
 
-- [audit-kanbn-mcp-config-json-schema-and-document-its-structure](tasks/audit-kanbn-mcp-config-json-schema-and-document-its-structure.md)
 - [make-tag-searching-exact-match-with-optional-wildcard-support](tasks/make-tag-searching-exact-match-with-optional-wildcard-support.md)
 
 ## In Progress
 
 - [increase-code-coverage-to-meet-vitest-thresholds-90-85-90-90](tasks/increase-code-coverage-to-meet-vitest-thresholds-90-85-90-90.md)
+- [investigate-why-qwen-struggles-to-update-sub-tasks-via-kanbn-edit-task](tasks/investigate-why-qwen-struggles-to-update-sub-tasks-via-kanbn-edit-task.md)
 
 ## Done
 

@@ -1,7 +1,7 @@
 ---
-assigned: 'Kevin J. Duling'
-progress: 0
 created: 2026-11-28T04:11:13.943Z
+updated: 2026-11-29T05:22:31.212Z
+column: Todo
 ---
 
 # Audit kanbn-mcp-config.json schema and document its structure
@@ -29,6 +29,7 @@ Produce a clear, self-contained description of the kanbn-mcp-config.json schema:
 **Completion Criteria:** Description updated with full schema documentation, all defaults listed, resolution order documented, and any code/README inconsistencies flagged.
 
 ### Notes
+
 - The config lives in the user's home directory, NOT in the project — a board holds only board files (index.md, tasks/, archive/)
 - Resolution is per-field: each field present in source wins over base (mergeAnswers)
 - boardRoot always resolves to the project root, never inherited
@@ -49,4 +50,8 @@ Produce a clear, self-contained description of the kanbn-mcp-config.json schema:
   column: Todo
   fromProgress: 0
   toProgress: 0
+  author: Kevin J. Duling
+- type: archived
+  date: 2026-11-29T05:22:44.684Z
+  fromColumn: Todo
   author: Kevin J. Duling

@@ -1,7 +1,6 @@
 ---
-assigned: 'Kevin J. Duling'
-progress: 0
 created: 2026-11-28T04:12:31.295Z
+updated: 2026-11-29T05:22:53.159Z
 ---
 
 # Make tag searching exact-match with optional wildcard support
@@ -50,6 +49,7 @@ Change tag filter matching from substring-based to exact-match by default, and a
 **Completion Criteria:** All unit tests pass with ≥90% coverage. Tag searches are exact-match by default; wildcards work for prefix/suffix/glob patterns.
 
 ### Notes
+
 - Case-insensitive matching is required (per original ticket)
 - The wildcard character should be `*` (glob-style, not regex) to keep it simple for AI agents
 - Consider whether this change affects the `kanbn_search` tool's filters parameter or the MCP tool schema

@@ -21,6 +21,7 @@ export const SUBTASK_ITEM_SCHEMA = {
 export const SUBTASKS_PROPERTY = {
     type: "array",
     items: SUBTASK_ITEM_SCHEMA,
+    description: 'Sub-task entries array. WARNING: on edit this replaces the WHOLE sub-tasks collection — read the current task first (kanbn_get_task) and resend every entry with its "text" and "completed".',
 };
 
 /** A single comment entry schema with author, date, and text fields. */
