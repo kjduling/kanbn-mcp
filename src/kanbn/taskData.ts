@@ -50,29 +50,42 @@ export const EDIT_COLLECTION_KEYS: readonly string[] = ["relations", "subTasks",
  * @returns {Record<string, any>} taskData, mutated and returned for chaining
  */
 export function mergeExistingTaskData(taskData: Record<string, any>, existingTask: Record<string, any>): Record<string, any> {
-    if (existingTask && typeof existingTask === "object") {
-        if (!taskData.name && existingTask.name) {
-            taskData.name = existingTask.name;
-        }
-        if (!taskData.description && existingTask.description) {
-            taskData.description = existingTask.description;
-        }
-        if (!taskData.metadata) {
-            taskData.metadata = {};
-        }
-        const existingMeta = existingTask.metadata || {};
-        for (const key of Object.keys(existingMeta)) {
-            if (taskData.metadata[key] === undefined) {
-                taskData.metadata[key] = existingMeta[key];
-            }
-        }
-        for (const key of EDIT_COLLECTION_KEYS) {
-            if (taskData[key] === undefined && Array.isArray(existingTask[key])) {
-                taskData[key] = structuredClone(existingTask[key]);
-            }
+    if (!existingTask || typeof existingTask !== "object") {
+        return taskData;
+    }
+    mergeBasicFields(taskData, existingTask);
+    mergeMetadata(taskData, existingTask);
+    mergeCollections(taskData, existingTask);
+    return taskData;
+}
+
+function mergeBasicFields(taskData: Record<string, any>, existingTask: Record<string, any>): void {
+    if (!taskData.name && existingTask.name) {
+        taskData.name = existingTask.name;
+    }
+    if (!taskData.description && existingTask.description) {
+        taskData.description = existingTask.description;
+    }
+}
+
+function mergeMetadata(taskData: Record<string, any>, existingTask: Record<string, any>): void {
+    if (!taskData.metadata) {
+        taskData.metadata = {};
+    }
+    const existingMeta = existingTask.metadata || {};
+    for (const key of Object.keys(existingMeta)) {
+        if (taskData.metadata[key] === undefined) {
+            taskData.metadata[key] = existingMeta[key];
         }
     }
-    return taskData;
+}
+
+function mergeCollections(taskData: Record<string, any>, existingTask: Record<string, any>): void {
+    for (const key of EDIT_COLLECTION_KEYS) {
+        if (taskData[key] === undefined && Array.isArray(existingTask[key])) {
+            taskData[key] = structuredClone(existingTask[key]);
+        }
+    }
 }
 
 /**
@@ -85,98 +98,100 @@ export function buildTaskDataFromArgs(args: Record<string, any>): Record<string,
         return {};
     }
 
+    const source = normalizeSource(args);
+    const { taskData, metadata } = processEntries(source);
+    convertDatesInObject(metadata);
+    if (Object.keys(metadata).length > 0) {
+        taskData.metadata = metadata;
+    }
+    const normalizedComments = normalizeDateArray(taskData.comments);
+    if (normalizedComments !== undefined) {
+        taskData.comments = normalizedComments;
+    }
+    const normalizedHistory = normalizeDateArray(taskData.history);
+    if (normalizedHistory !== undefined) {
+        taskData.history = normalizedHistory;
+    }
+    const normalizedSubTasks = normalizeSubTasks(taskData.subTasks);
+    if (normalizedSubTasks !== undefined) {
+        taskData.subTasks = normalizedSubTasks;
+    }
+    return taskData;
+}
+
+function normalizeSource(args: Record<string, any>): Record<string, any> {
     let source = { ...args };
     if (source.taskData) {
         let nested = source.taskData;
         if (typeof nested === "string") {
             try {
                 nested = JSON.parse(nested);
-            } catch { }
+            } catch { /* no-op: fallback to default */ }
         }
         if (nested && typeof nested === "object") {
             delete source.taskData;
             source = { ...source, ...nested };
         }
     }
+    return source;
+}
 
+const TASK_TOP_LEVEL_KEYS = new Set(["name", "description", "subTasks", "comments", "relations", "history"]);
+const TASK_IGNORE_KEYS = new Set(["path", "column", "targetColumn", "taskId"]);
+
+function processEntries(source: Record<string, any>): { taskData: Record<string, any>; metadata: Record<string, any> } {
     const taskData: Record<string, any> = {};
     const metadata: Record<string, any> = {};
-
-    const topLevelKeys = new Set([
-        "name",
-        "description",
-        "subTasks",
-        "comments",
-        "relations",
-        "history",
-    ]);
-
-    const ignoreKeys = new Set(["path", "column", "targetColumn", "taskId"]);
 
     if (source.metadata && typeof source.metadata === "object") {
         Object.assign(metadata, structuredClone(source.metadata));
     }
 
     for (const [key, value] of Object.entries(source)) {
-        if (value === undefined || ignoreKeys.has(key) || key === "metadata") {
+        if (value === undefined || TASK_IGNORE_KEYS.has(key) || key === "metadata") {
             continue;
         }
-
         if (key === "title") {
-            // title is a deprecated alias for name; name is canonical and always wins
             if (value && taskData.name === undefined) {
                 taskData.name = value;
             }
             continue;
         }
-
-        if (topLevelKeys.has(key)) {
-            taskData[key] = value && typeof value === "object" ? structuredClone(value) : value;
+        const cloned = value && typeof value === "object" ? structuredClone(value) : value;
+        if (TASK_TOP_LEVEL_KEYS.has(key)) {
+            taskData[key] = cloned;
         } else {
-            metadata[key] = value && typeof value === "object" ? structuredClone(value) : value;
+            metadata[key] = cloned;
         }
     }
+    return { taskData, metadata };
+}
 
-    // Convert date fields in metadata
-    convertDatesInObject(metadata);
-
-    if (Object.keys(metadata).length > 0) {
-        taskData.metadata = metadata;
+function normalizeDateArray(items: any[] | undefined): any[] | undefined {
+    if (!Array.isArray(items)) {
+        return items;
     }
+    return items.map((item: any) => {
+        if (item && typeof item.date === "string") {
+            return { ...item, date: new Date(item.date) };
+        }
+        return item;
+    });
+}
 
-    if (Array.isArray(taskData.comments)) {
-        taskData.comments = taskData.comments.map((comment: any) => {
-            if (comment && typeof comment.date === "string") {
-                return { ...comment, date: new Date(comment.date) };
-            }
-            return comment;
-        });
+function normalizeSubTasks(subTasks: any[] | undefined): any[] | undefined {
+    if (!Array.isArray(subTasks)) {
+        return subTasks;
     }
-
-    if (Array.isArray(taskData.history)) {
-        taskData.history = taskData.history.map((entry: any) => {
-            if (entry && typeof entry.date === "string") {
-                return { ...entry, date: new Date(entry.date) };
-            }
-            return entry;
-        });
-    }
-
-    if (Array.isArray(taskData.subTasks)) {
-        taskData.subTasks = taskData.subTasks.map((sub: any) => {
-            if (typeof sub === "string") {
-                return { text: sub, completed: false };
-            }
-            // text is the primary field; name and description are deprecated aliases kept for
-            // backwards compatibility. Precedence: text ?? name ?? description.
-            return {
-                text: String(sub?.text ?? sub?.name ?? sub?.description ?? ""),
-                completed: Boolean(sub?.completed),
-            };
-        });
-    }
-
-    return taskData;
+    return subTasks.map((sub: any) => {
+        if (typeof sub === "string") {
+            return { text: sub, completed: false };
+        }
+        return {
+            text: String(sub?.text ?? sub?.name ?? sub?.description ?? ""),
+            completed: Boolean(sub?.completed),
+        };
+    });
 }
 
 /**
@@ -230,6 +245,7 @@ const HEADING_REGEX = /^(#{1,6}) (.+)$/;
  * Match the opening or closing line of a fenced code block. Up to 3 leading spaces are allowed, as
  * in CommonMark.
  */
+// eslint-disable-next-line sonarjs/slow-regex
 const FENCE_REGEX = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 
 /**

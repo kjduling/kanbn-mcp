@@ -4,7 +4,7 @@ import { getBoardIndex } from "./instance.js";
  * Resolve a requested column name against the board's actual column names.
  *
  * An exact (trimmed) match wins; otherwise a case-insensitive match is used, so callers can type
- * "TODO" or "in progress" when the index stores "Todo" / "In Progress". Returns null when there is
+ * `Todo` or `in progress` when the index stores "Todo" / "In Progress". Returns null when there is
  * no match, or when the case-insensitive match is ambiguous.
  * @param {string[]} columnNames The board's canonical column names
  * @param {string} requested The column name the caller asked for

@@ -129,7 +129,7 @@ export async function isBoardInitialized(instance: any, boardPath: string): Prom
             if (lookalike) {
                 fn = instance[lookalike];
             }
-        } catch { }
+        } catch { /* no-op: fallback to default */ }
     }
 
     if (fn === null) {
@@ -145,7 +145,7 @@ export async function isBoardInitialized(instance: any, boardPath: string): Prom
     } catch {
         try {
             return await checkFn.call(instance, boardPath);
-        } catch { }
+        } catch { /* no-op: fallback to default */ }
     }
     return false;
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { describe, test, vi } from "vitest";
 import { PassThrough } from "node:stream";
@@ -13,7 +13,6 @@ import {
     runUninstall,
 } from "../src/setup/index.js";
 import {
-    BLOCK_END,
     BLOCK_START,
     FILE_MARKER,
     planRepoEmit,

@@ -59,11 +59,16 @@ export function upsertBlock(filePath: string, block: string): boolean {
         }
         return false;
     }
-    const glue = existing.length === 0
-        ? ""
-        : existing.endsWith("\n")
-            ? (existing.endsWith("\n\n") ? "" : "\n")
-            : "\n\n";
+    const endsDouble = existing.endsWith("\n\n");
+    const endsSingle = existing.endsWith("\n");
+    let glue: string;
+    if (existing.length === 0 || endsDouble) {
+        glue = "";
+    } else if (endsSingle) {
+        glue = "\n";
+    } else {
+        glue = "\n\n";
+    }
     fs.writeFileSync(filePath, existing + glue + block + "\n");
     return true;
 }
@@ -85,6 +90,7 @@ export function removeBlock(filePath: string): boolean {
         return false;
     }
     const remaining = existing.slice(0, startIdx) + existing.slice(endIdx + BLOCK_END.length);
+    // eslint-disable-next-line sonarjs/slow-regex
     const cleaned = remaining.replace(/\n{3,}/g, "\n\n").replace(/^\n+/, "").replace(/\n+$/, "") + "\n";
     if (cleaned.trim().length === 0) {
         fs.rmSync(filePath, { force: true });
@@ -390,10 +396,12 @@ function selectedRepoTargets(hostSlugs: HostSlug[] | null): RepoTarget[] {
 export function planRepoEmit(root: string, answers: SetupAnswers, hostSlugs: HostSlug[] | null): EmitPlan {
     const plan: EmitPlan = { targets: [], errors: [] };
     for (const target of selectedRepoTargets(hostSlugs)) {
+        const isSkill = target.file.endsWith("SKILL.md");
+        const kind = target.id === "universal" ? "block" : (isSkill ? "file" : "block");
         plan.targets.push({
             path: path.join(root, target.file),
             host: target.host,
-            kind: target.id === "universal" ? "block" : target.file.endsWith("SKILL.md") ? "file" : "block",
+            kind,
             changed: true,
         });
     }
@@ -413,10 +421,12 @@ export function applyRepoEmit(root: string, answers: SetupAnswers, hostSlugs: Ho
     const written: WrittenTarget[] = [];
     for (const target of selectedRepoTargets(hostSlugs)) {
         const changed = target.write(root, answers);
+        const isSkill = target.file.endsWith("SKILL.md");
+        const kind = target.id === "universal" ? "block" : (isSkill ? "file" : "block");
         written.push({
             path: path.join(root, target.file),
             host: target.host,
-            kind: target.id === "universal" ? "block" : target.file.endsWith("SKILL.md") ? "file" : "block",
+            kind,
             changed,
         });
     }

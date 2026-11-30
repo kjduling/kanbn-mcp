@@ -1,7 +1,7 @@
 import { getRequiredString } from "../kanbn/args.js";
 import { resolveColumnName } from "../kanbn/columns.js";
 import { getIndexMethod, readyBoard } from "../kanbn/instance.js";
-import { jsonResponse, McpResponse, textResponse } from "../kanbn/response.js";
+import { jsonResponse, textResponse } from "../kanbn/response.js";
 import { COMMENTS_PROPERTY, PATH_PROPERTY, RELATIONS_PROPERTY, SUBTASKS_PROPERTY } from "../kanbn/schema.js";
 import { assertDescriptionHasNoReservedHeadings, assertSubTasksHaveText, buildTaskDataFromArgs, mergeExistingTaskData } from "../kanbn/taskData.js";
 import { applyDerivedProgress, deriveProgress, isCompletedColumn, progressOverrideNote, progressWarning } from "../kanbn/progress.js";
@@ -33,9 +33,11 @@ export const handleKanbnCreateTask: ToolHandler = async (args) => {
             const getIndexFn = getIndexMethod(instance);
             if (typeof getIndexFn === "function") {
                 const index = await getIndexFn.call(instance);
-                const cols = index?.columns ? (Array.isArray(index.columns) ? index.columns : Object.keys(index.columns)) : [];
-                if (cols.length > 0) {
-                    column = typeof cols[0] === "string" ? cols[0] : (cols[0].name || cols[0].id);
+                const rawCols = index?.columns;
+                const cols = rawCols ? (Array.isArray(rawCols) ? rawCols : Object.keys(rawCols)) : [];
+                const col0 = cols.length > 0 ? cols[0] : null;
+                if (col0) {
+                    column = typeof col0 === "string" ? col0 : (col0.name || col0.id);
                 }
             }
         } catch (error) {
@@ -59,7 +61,7 @@ export const handleKanbnCreateTask: ToolHandler = async (args) => {
     if (typeof getIndexFn === "function") {
         try {
             inCompletedColumn = isCompletedColumn(await getIndexFn.call(instance), column);
-        } catch { }
+        } catch { /* no-op: fallback to default */ }
     }
     const suppliedProgress = taskData.metadata?.progress;
     const progress = applyDerivedProgress(taskData, inCompletedColumn);
@@ -85,7 +87,8 @@ export const handleKanbnCreateTask: ToolHandler = async (args) => {
     const overrideNote = progressOverrideNote(suppliedProgress, progress);
     if (overrideNote) notes.push(overrideNote);
 
-    return textResponse(`Created task "${taskName}" (${taskIdStr})${notes.length ? `\n\n${notes.join("\n")}` : ""}`);
+    const extra = notes.length ? `\n\n${notes.join("\n")}` : "";
+    return textResponse(`Created task "${taskName}" (${taskIdStr})${extra}`);
 };
 
 /**
@@ -201,7 +204,7 @@ export const handleKanbnEditTask: ToolHandler = async (args) => {
     if (typeof findColumnFn === "function") {
         try {
             existingColumn = await findColumnFn.call(instance, taskId);
-        } catch { }
+        } catch { /* no-op: fallback to default */ }
     }
     if (typeof getFn === "function") {
         try {
@@ -288,7 +291,7 @@ export const handleKanbnEditTask: ToolHandler = async (args) => {
     if (typeof getIndexFn === "function") {
         try {
             inCompletedColumn = isCompletedColumn(await getIndexFn.call(instance), existingColumn);
-        } catch { }
+        } catch { /* no-op: fallback to default */ }
     }
     const progress = applyDerivedProgress(taskData, inCompletedColumn);
 
@@ -302,7 +305,8 @@ export const handleKanbnEditTask: ToolHandler = async (args) => {
     const overrideNote = progressOverrideNote(suppliedProgress, progress);
     if (overrideNote) notes.push(overrideNote);
 
-    return textResponse(`Edited task "${taskId}"${notes.length ? `\n\n${notes.join("\n")}` : ""}`);
+    const extra = notes.length ? `\n\n${notes.join("\n")}` : "";
+    return textResponse(`Edited task "${taskId}"${extra}`);
 };
 
 /**
@@ -496,14 +500,14 @@ async function resyncProgressAfterMove(instance: any, path: string | undefined, 
     if (typeof getFn === "function") {
         try {
             subTasks = (await getFn.call(instance, taskId))?.subTasks;
-        } catch { }
+        } catch { /* no-op: fallback to default */ }
     }
     let inCompletedColumn = false;
     const getIndexFn = getIndexMethod(instance);
     if (typeof getIndexFn === "function") {
         try {
             inCompletedColumn = isCompletedColumn(await getIndexFn.call(instance), column);
-        } catch { }
+        } catch { /* no-op: fallback to default */ }
     }
     const progress = deriveProgress(subTasks, inCompletedColumn);
     await handleKanbnEditTask({ path, taskId, progress });
@@ -540,7 +544,8 @@ export const handleKanbnMoveTask: ToolHandler = async (args) => {
     const { progress, subTasks, inCompletedColumn } = await resyncProgressAfterMove(instance, args.path, taskId, resolvedColumn);
 
     const warning = inCompletedColumn ? progressWarning(taskId, progress, subTasks) : null;
-    return textResponse(`Moved task ${taskId} to column "${resolvedColumn}"${warning ? `\n\n${warning}` : ""}`);
+    const extra = warning ? `\n\n${warning}` : "";
+    return textResponse(`Moved task ${taskId} to column "${resolvedColumn}"${extra}`);
 };
 
 /**

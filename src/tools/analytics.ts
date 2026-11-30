@@ -1,7 +1,7 @@
 import { getBoardIndex, readyBoard } from "../kanbn/instance.js";
 import { jsonResponse, McpResponse, rethrowOperationError } from "../kanbn/response.js";
 import { PATH_PROPERTY } from "../kanbn/schema.js";
-import { defineTool, ToolDefinition, ToolHandler } from "../types.js";
+import { defineTool } from "../types.js";
 
 const SEARCH_STRING_FILTERS = ["id", "name", "description", "column", "assigned", "sub-task", "tag", "relation", "comment"];
 const SEARCH_DATE_FILTERS = ["created", "updated", "started", "completed", "due", "plannedStart", "plannedFinish"];
@@ -23,23 +23,40 @@ function validateSearchFilters(filters: Record<string, any>, index: any): void {
         if (allKeys.indexOf(key) === -1) {
             throw new Error(`Invalid filter: "${key}" is not a valid filter`);
         }
-        const value = filters[key];
-        if (SEARCH_BOOLEAN_FILTERS.indexOf(key) !== -1) {
-            if (!(typeof value === "boolean" || (Array.isArray(value) && value.every((v: any) => typeof v === "boolean")))) {
-                throw new Error(`Invalid filter: "${key}" must be a boolean or an array of booleans`);
-            }
-        } else if (SEARCH_NUMBER_FILTERS.indexOf(key) !== -1) {
-            if (!(typeof value === "number" || (Array.isArray(value) && value.every((v: any) => typeof v === "number")))) {
-                throw new Error(`Invalid filter: "${key}" must be a number or an array of numbers`);
-            }
-        } else if (SEARCH_DATE_FILTERS.indexOf(key) !== -1) {
-            if (!(typeof value === "string" || typeof value === "number" || (Array.isArray(value) && value.every((v: any) => typeof v === "string" || typeof v === "number")))) {
-                throw new Error(`Invalid filter: "${key}" must be a date or an array of dates`);
-            }
-        } else if (!(typeof value === "string" || (Array.isArray(value) && value.every((v: any) => typeof v === "string")))) {
-            throw new Error(`Invalid filter: "${key}" must be a matching string or an array of matching strings`);
-        }
+        validateFilterValue(key, filters[key]);
     }
+}
+
+function validateFilterValue(key: string, value: any): void {
+    const isArray = Array.isArray(value);
+    if (SEARCH_BOOLEAN_FILTERS.indexOf(key) !== -1) {
+        if (!isValidTypeArray(value, "boolean")) {
+            throw new Error(`Invalid filter: "${key}" must be a boolean or an array of booleans`);
+        }
+    } else if (SEARCH_NUMBER_FILTERS.indexOf(key) !== -1) {
+        if (!isValidTypeArray(value, "number")) {
+            throw new Error(`Invalid filter: "${key}" must be a number or an array of numbers`);
+        }
+    } else if (SEARCH_DATE_FILTERS.indexOf(key) !== -1) {
+        if (!isValidDateTypeArray(value)) {
+            throw new Error(`Invalid filter: "${key}" must be a date or an array of dates`);
+        }
+    } else if (!isValidStringTypeArray(value)) {
+        throw new Error(`Invalid filter: "${key}" must be a matching string or an array of matching strings`);
+    }
+}
+
+function isValidTypeArray(value: any, type: string): boolean {
+    return typeof value === type || (Array.isArray(value) && value.every((v: any) => typeof v === type));
+}
+
+function isValidDateTypeArray(value: any): boolean {
+    const t = typeof value;
+    return t === "string" || t === "number" || (Array.isArray(value) && value.every((v: any) => typeof v === "string" || typeof v === "number"));
+}
+
+function isValidStringTypeArray(value: any): boolean {
+    return typeof value === "string" || (Array.isArray(value) && value.every((v: any) => typeof v === "string"));
 }
 
 /**
@@ -50,8 +67,9 @@ function validateSearchFilters(filters: Record<string, any>, index: any): void {
 export async function handleKanbnSearch(args: Record<string, any>): Promise<McpResponse> {
     const { instance } = await readyBoard(args);
     const filters = args.filters ?? {};
+    const typeLabel = filters === null ? "null" : (Array.isArray(filters) ? "array" : typeof filters);
     if (filters === null || typeof filters !== "object" || Array.isArray(filters)) {
-        throw new Error(`Invalid filters: expected an object, received ${filters === null ? "null" : Array.isArray(filters) ? "array" : typeof filters}`);
+        throw new Error(`Invalid filters: expected an object, received ${typeLabel}`);
     }
     const index = await getBoardIndex(instance);
     validateSearchFilters(filters, index);
@@ -77,24 +95,16 @@ export async function handleKanbnBurndown(args: Record<string, any>): Promise<Mc
     const assigned = args.assigned ?? null;
     const columns = args.columns ?? null;
     const normalise = args.normalise ?? null;
-    if (normalise !== null && BURNDOWN_NORMALISE_MODES.indexOf(normalise) === -1) {
-        throw new Error(`Invalid normalise mode: "${normalise}"`);
-    }
+
+    validateBurndownNormalise(normalise);
     if (dates !== null) {
-        if (!Array.isArray(dates) || dates.length === 0 || !dates.every((d) => typeof d === "string" || typeof d === "number")) {
-            throw new Error(`Invalid dates: expected an array of dates`);
-        }
-        for (const value of dates) {
-            if (isNaN(new Date(value as string | number).getTime())) {
-                throw new Error(`Invalid date: "${value}"`);
-            }
-        }
+        validateBurndownDates(dates);
     }
-    if (columns !== null && !(Array.isArray(columns) && columns.every((c) => typeof c === "string"))) {
-        throw new Error(`Invalid columns: expected an array of column names`);
+    if (columns !== null) {
+        validateBurndownColumns(columns);
     }
-    if (sprints !== null && !(Array.isArray(sprints) && sprints.every((s) => typeof s === "string" || typeof s === "number"))) {
-        throw new Error(`Invalid sprints: expected an array of sprint names or numbers`);
+    if (sprints !== null) {
+        validateBurndownSprints(sprints);
     }
     if (assigned !== null && typeof assigned !== "string") {
         throw new Error(`Invalid assigned: expected a user name`);
@@ -104,6 +114,35 @@ export async function handleKanbnBurndown(args: Record<string, any>): Promise<Mc
         return jsonResponse(data);
     } catch (error) {
         return rethrowOperationError(`Failed to get burndown data`, error);
+    }
+}
+
+function validateBurndownNormalise(normalise: unknown): void {
+    if (normalise !== null && BURNDOWN_NORMALISE_MODES.indexOf(normalise as string) === -1) {
+        throw new Error(`Invalid normalise mode: "${String(normalise)}"`);
+    }
+}
+
+function validateBurndownDates(dates: unknown): void {
+    if (!Array.isArray(dates) || dates.length === 0 || !dates.every((d) => typeof d === "string" || typeof d === "number")) {
+        throw new Error(`Invalid dates: expected an array of dates`);
+    }
+    for (const value of dates) {
+        if (isNaN(new Date(value as string | number).getTime())) {
+            throw new Error(`Invalid date: "${value}"`);
+        }
+    }
+}
+
+function validateBurndownColumns(columns: unknown): void {
+    if (!Array.isArray(columns) || !columns.every((c) => typeof c === "string")) {
+        throw new Error(`Invalid columns: expected an array of column names`);
+    }
+}
+
+function validateBurndownSprints(sprints: unknown): void {
+    if (!Array.isArray(sprints) || !sprints.every((s) => typeof s === "string" || typeof s === "number")) {
+        throw new Error(`Invalid sprints: expected an array of sprint names or numbers`);
     }
 }
 

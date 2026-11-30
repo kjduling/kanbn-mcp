@@ -435,6 +435,7 @@ export function readJsonLoose(filePath: string): { ok: boolean; config?: Record<
         // fall back to comment-stripped parse
         const stripped = raw
             .replace(/\/\*[\s\S]*?\*\//g, "")
+            // eslint-disable-next-line sonarjs/slow-regex
             .replace(/(^|[^:"'\\])\/\/.*$/gm, "$1");
         try {
             return { ok: true, config: JSON.parse(stripped) as Record<string, unknown> };

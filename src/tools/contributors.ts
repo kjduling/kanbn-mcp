@@ -1,7 +1,7 @@
 import { readyBoard } from "../kanbn/instance.js";
 import { jsonResponse, McpResponse, rethrowOperationError, textResponse } from "../kanbn/response.js";
 import { PATH_PROPERTY } from "../kanbn/schema.js";
-import { defineTool, ToolDefinition, ToolHandler } from "../types.js";
+import { defineTool, ToolDefinition } from "../types.js";
 
 /**
  * Handle the "kanbn_get_contributors" MCP tool call: return the workspace's normalised contributors.

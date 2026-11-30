@@ -1,5 +1,5 @@
 import { getBoardIndex, readyBoard } from "../kanbn/instance.js";
-import { jsonResponse, McpResponse, textResponse } from "../kanbn/response.js";
+import { jsonResponse, textResponse } from "../kanbn/response.js";
 import { PATH_PROPERTY } from "../kanbn/schema.js";
 import { defineTool, ToolDefinition, ToolHandler } from "../types.js";
 

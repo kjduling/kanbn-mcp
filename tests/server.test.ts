@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import { isMainEntry, printHelp } from "../src/server.js";
 
 describe("server entry — isMainEntry", () => {

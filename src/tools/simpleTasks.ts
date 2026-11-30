@@ -1,7 +1,7 @@
 import { getRequiredString } from "../kanbn/args.js";
 import { resolveColumnName } from "../kanbn/columns.js";
 import { readyBoard } from "../kanbn/instance.js";
-import { jsonResponse, McpResponse, textResponse } from "../kanbn/response.js";
+import { jsonResponse, textResponse } from "../kanbn/response.js";
 import { PATH_PROPERTY } from "../kanbn/schema.js";
 import { defineTool, ToolDefinition, ToolHandler } from "../types.js";
 

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync, readFileSync, readdirSync } from "node:fs";
+import { mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, test, vi } from "vitest";
@@ -34,6 +34,7 @@ function getTaskForDir(dir: string, taskId: string) {
             const files = fs.readdirSync(taskPath).filter((f: string) => f.endsWith(".md"));
             for (const file of files) {
                 const content = fs.readFileSync(path.join(taskPath, file), "utf-8");
+                // eslint-disable-next-line sonarjs/slow-regex
                 const nameMatch = content.match(/^name:\s*(.+)$/m);
                 if (nameMatch) {
                     const taskName = nameMatch[1].trim();
@@ -2694,6 +2695,7 @@ describe("task creation and movement", () => {
                 name: "Fallback task",
             });
 
+            // eslint-disable-next-line sonarjs/slow-regex
             const taskIdMatch = created.content[0].text.match(/\(([^)]+)\)/);
             assert.ok(taskIdMatch);
 
@@ -3740,7 +3742,7 @@ describe("kanbn_edit_task", () => {
     test("preserves history on partial edit (regression for history append)", async () => {
         const dir = makeTempDir();
         try {
-            const initResult = await handleToolCall("kanbn_init_board", {
+            await handleToolCall("kanbn_init_board", {
                 path: dir,
                 name: "History Preserve Board",
                 columns: ["Backlog", "Done"],
@@ -4109,16 +4111,6 @@ describe("getKanbnInstance", () => {
     test("returns null when module object export path is taken (no Kanbn class)", async () => {
         const dir = makeTempDir();
         try {
-            // Mock require to return a module object without a Kanbn class
-            const originalRequire = require;
-            const Module = require("node:module");
-            const { createRequire } = require("node:module");
-            const mockRequire = createRequire(path.join(dir, "mock.js"));
-
-            // Create a mock module that exports no Kanbn class
-            const mockModulePath = path.join(dir, "mock-module.cjs");
-            require("node:fs").writeFileSync(mockModulePath, "module.exports = { foo: 'bar' };");
-
             // We can't easily mock require in tests, so we test the null path by using a non-existent module
             // Instead, we verify the function signature and behavior with the real library
             const instance = getKanbnInstance(dir);
@@ -4738,7 +4730,7 @@ describe("kanbn_board_management", () => {
         const dir = makeTempDir();
 
         try {
-            const instance = await initMain(dir);
+            await initMain(dir);
             await handleToolCall("kanbn_create_board", {
                 path: dir,
                 slug: "design",
@@ -4855,6 +4847,7 @@ describe("kanbn_board_management", () => {
 });
 
 describe("kanbn_column_sort", () => {
+    // eslint-disable-next-line sonarjs/no-identical-functions
     async function initMain(dir: string, columns: string[] = ["Backlog", "Done"]) {
         await handleToolCall("kanbn_init_board", {
             path: dir,
@@ -5032,6 +5025,7 @@ describe("kanbn_column_sort", () => {
 });
 
 describe("kanbn_comment", () => {
+    // eslint-disable-next-line sonarjs/no-identical-functions
     async function initMain(dir: string, columns: string[] = ["Backlog", "Done"]) {
         await handleToolCall("kanbn_init_board", {
             path: dir,

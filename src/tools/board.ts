@@ -11,7 +11,6 @@ import {
 import {
     getMaxResponseSize,
     jsonResponse,
-    McpResponse,
     textResponse,
     truncateResponse,
 } from "../kanbn/response.js";
@@ -36,34 +35,52 @@ export const handleKanbnStatus: ToolHandler = async (args) => {
     const quiet = args.quiet === true;
     const untracked = args.untracked === true;
     const due = args.due === true;
-    const sprint = typeof args.sprint === "number" || typeof args.sprint === "string" && (args.sprint as string).length > 0 ? args.sprint : null;
-    let dates: Date[] | null = null;
-    if (args.dates !== undefined && args.dates !== null) {
-        dates = (Array.isArray(args.dates) ? args.dates : [args.dates]).map((date: unknown) => {
-            const parsed = new Date(String(date));
-            if (isNaN(parsed.getTime())) {
-                throw new Error(`Invalid date: "${String(date)}"`);
-            }
-            return parsed;
-        });
-    }
+    const sprint = typeof args.sprint === "number" || (typeof args.sprint === "string" && (args.sprint as string).length > 0) ? args.sprint : null;
+    const dates = parseStatusDates(args.dates);
 
-    let data: unknown;
-    if (quiet || untracked || due || sprint !== null || dates !== null) {
-        const statusFn = instance.status;
-        if (typeof statusFn !== "function") {
-            throw new Error("Failed to get status: no status method available on the Kanbn instance");
-        }
-        try {
-            data = await statusFn.call(instance, quiet, untracked, due, sprint, dates);
-        } catch (error) {
-            throw new Error(`Failed to get status: ${(error as Error).message}`);
-        }
-    } else {
-        const getIndexFn = getIndexMethod(instance);
-        data = typeof getIndexFn === "function" ? await getIndexFn.call(instance) : {};
-    }
+    const data = await retrieveStatusData(instance, quiet, untracked, due, sprint, dates);
+    return textResponse(formatStatusResponse(data));
+};
 
+function parseStatusDates(dates: unknown): Date[] | null {
+    if (dates === undefined || dates === null) {
+        return null;
+    }
+    return (Array.isArray(dates) ? dates : [dates]).map((date: unknown) => {
+        const parsed = new Date(String(date));
+        if (isNaN(parsed.getTime())) {
+            throw new Error(`Invalid date: "${String(date)}"`);
+        }
+        return parsed;
+    });
+}
+
+async function retrieveStatusData(instance: any, quiet: boolean, untracked: boolean, due: boolean, sprint: unknown, dates: Date[] | null): Promise<unknown> {
+    const useStatus = quiet || untracked || due || sprint !== null || dates !== null;
+    if (useStatus) {
+        return getStatusData(instance, quiet, untracked, due, sprint, dates);
+    }
+    return getIndexData(instance);
+}
+
+async function getStatusData(instance: any, quiet: boolean, untracked: boolean, due: boolean, sprint: unknown, dates: Date[] | null): Promise<unknown> {
+    const statusFn = instance.status;
+    if (typeof statusFn !== "function") {
+        throw new Error("Failed to get status: no status method available on the Kanbn instance");
+    }
+    try {
+        return await statusFn.call(instance, quiet, untracked, due, sprint, dates);
+    } catch (error) {
+        throw new Error(`Failed to get status: ${(error as Error).message}`);
+    }
+}
+
+async function getIndexData(instance: any): Promise<unknown> {
+    const getIndexFn = getIndexMethod(instance);
+    return typeof getIndexFn === "function" ? await getIndexFn.call(instance) : {};
+}
+
+function formatStatusResponse(data: unknown): string {
     const maxSize = getMaxResponseSize();
     let serialized = JSON.stringify(data, null, 2);
     if (Buffer.byteLength(serialized) > maxSize) {
@@ -72,8 +89,8 @@ export const handleKanbnStatus: ToolHandler = async (args) => {
             serialized = truncateResponse(serialized, maxSize);
         }
     }
-    return textResponse(serialized);
-};
+    return serialized;
+}
 
 /**
  * Handle the "kanbn_init_board" / "kanbn_initialize_board" MCP tool call: initialize a new board.

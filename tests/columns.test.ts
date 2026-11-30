@@ -26,7 +26,7 @@ describe("matchColumnName", () => {
     });
 
     it("returns null for ambiguous case-insensitive match", () => {
-        // Exact match fails ("Todo" not in array), then lowercased "todo" matches both "todo" and "TODO"
+        // Exact match fails ("Todo" not in array), then lowercased "todo" matches both "todo" and "`Todo`"
         expect(matchColumnName(["todo", "TODO"], "Todo")).toBeNull();
     });
 

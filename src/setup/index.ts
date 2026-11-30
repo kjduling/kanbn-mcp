@@ -93,60 +93,61 @@ export function findFirstPositional(argv: string[]): string | null {
  * @returns Parsed options
  */
 export function parseSetupArgs(argv: string[]): SetupArgs {
-    const positionals: string[] = [];
-    let jsonFile: string | undefined;
-    let host: string | undefined;
-    let mcp: boolean | string[] = false;
+    const result = { positionals: [] as string[], jsonFile: undefined as string | undefined, host: undefined as string | undefined, mcp: false as boolean | string[] };
     for (let i = 0; i < argv.length; i++) {
         const arg = argv[i];
         if (arg.startsWith("-")) {
-            const eq = arg.indexOf("=");
-            const bare = eq === -1 ? arg : arg.slice(0, eq);
-            if (!SETUP_FLAGS.has(bare)) {
-                throw new Error(`Unknown flag "${bare}". Run \`kanbn-mcp --help\` for the full flag list.`);
+            const consumed = parseFlag(arg, argv, i, result);
+            if (consumed) {
+                i += 1;
             }
-            // value flags accept both "--json <file>" and "--json=<file>"
-            const takeValue = (): string | undefined => {
-                if (eq !== -1) {
-                    return arg.slice(eq + 1);
-                }
-                const next = argv[i + 1];
-                if (next !== undefined && !next.startsWith("-")) {
-                    i += 1;
-                    return next;
-                }
-                return undefined;
-            };
-            if (bare === "--json") {
-                jsonFile = takeValue();
-            } else if (bare === "--host" || bare === "--ai") {
-                const value = takeValue();
-                if (value !== undefined) {
-                    host = value;
-                }
-            } else if (bare === "--mcp") {
-                const value = takeValue();
-                mcp = value === undefined
-                    ? true
-                    : value.split(",").map((s) => s.trim()).filter(Boolean);
-            }
-            // --yes / --list / --dry-run / --print / --check / --repo-only carry no values
         } else {
-            positionals.push(arg);
+            result.positionals.push(arg);
         }
     }
     return {
         yes: argv.includes("--yes"),
-        jsonFile,
-        host,
+        jsonFile: result.jsonFile,
+        host: result.host,
         repoOnly: argv.includes("--repo-only"),
-        mcp,
+        mcp: result.mcp,
         list: argv.includes("--list"),
         dryRun: argv.includes("--dry-run"),
         print: argv.includes("--print"),
         check: argv.includes("--check"),
-        positionals,
+        positionals: result.positionals,
     };
+}
+
+function parseFlag(arg: string, argv: string[], index: number, result: { jsonFile?: string; host?: string; mcp: boolean | string[] }): boolean {
+    const eq = arg.indexOf("=");
+    const bare = eq === -1 ? arg : arg.slice(0, eq);
+    if (!SETUP_FLAGS.has(bare)) {
+        throw new Error(`Unknown flag "${bare}". Run \`kanbn-mcp --help\` for the full flag list.`);
+    }
+    const takeValue = (): string | undefined => {
+        if (eq !== -1) {
+            return arg.slice(eq + 1);
+        }
+        const next = argv[index + 1];
+        if (next !== undefined && !next.startsWith("-")) {
+            return next;
+        }
+        return undefined;
+    };
+    const consumedNext = eq === -1 && (bare === "--json" || bare === "--host" || bare === "--ai" || bare === "--mcp");
+    if (bare === "--json") {
+        result.jsonFile = takeValue();
+    } else if (bare === "--host" || bare === "--ai") {
+        const value = takeValue();
+        if (value !== undefined) {
+            result.host = value;
+        }
+    } else if (bare === "--mcp") {
+        const value = takeValue();
+        result.mcp = value === undefined ? true : value.split(",").map((s) => s.trim()).filter(Boolean);
+    }
+    return consumedNext;
 }
 
 /**
@@ -155,54 +156,56 @@ export function parseSetupArgs(argv: string[]): SetupArgs {
  * @returns Parsed options
  */
 export function parseInstallArgs(argv: string[]): InstallArgs {
-    const positionals: string[] = [];
-    let host: string | undefined;
-    let mcp: boolean | string[] = false;
+    const result = { host: undefined as string | undefined, mcp: false as boolean | string[], positionals: [] as string[] };
     for (let i = 0; i < argv.length; i++) {
         const arg = argv[i];
         if (arg.startsWith("-")) {
-            const eq = arg.indexOf("=");
-            const bare = eq === -1 ? arg : arg.slice(0, eq);
-            if (!INSTALL_FLAGS.has(bare)) {
-                throw new Error(`Unknown flag "${bare}". Run \`kanbn-mcp --help\` for the full flag list.`);
+            const consumed = parseInstallFlag(arg, argv, i, result);
+            if (consumed) {
+                i += 1;
             }
-            // value flags accept both "--host <slug>" and "--host=<slug>"
-            const takeValue = (): string | undefined => {
-                if (eq !== -1) {
-                    return arg.slice(eq + 1);
-                }
-                const next = argv[i + 1];
-                if (next !== undefined && !next.startsWith("-")) {
-                    i += 1;
-                    return next;
-                }
-                return undefined;
-            };
-            if (bare === "--host" || bare === "--ai") {
-                const value = takeValue();
-                if (value !== undefined) {
-                    host = value;
-                }
-            } else if (bare === "--mcp") {
-                const value = takeValue();
-                mcp = value === undefined
-                    ? true
-                    : value.split(",").map((s) => s.trim()).filter(Boolean);
-            }
-            // --list / --dry-run / --check carry no values
         } else {
-            positionals.push(arg);
+            result.positionals.push(arg);
         }
     }
     return {
         yes: argv.includes("--yes"),
-        mcp,
-        host,
+        mcp: result.mcp,
+        host: result.host,
         list: argv.includes("--list"),
         dryRun: argv.includes("--dry-run"),
         check: argv.includes("--check"),
-        positionals,
+        positionals: result.positionals,
     };
+}
+
+function parseInstallFlag(arg: string, argv: string[], index: number, result: { host?: string; mcp: boolean | string[] }): boolean {
+    const eq = arg.indexOf("=");
+    const bare = eq === -1 ? arg : arg.slice(0, eq);
+    if (!INSTALL_FLAGS.has(bare)) {
+        throw new Error(`Unknown flag "${bare}". Run \`kanbn-mcp --help\` for the full flag list.`);
+    }
+    const takeValue = (): string | undefined => {
+        if (eq !== -1) {
+            return arg.slice(eq + 1);
+        }
+        const next = argv[index + 1];
+        if (next !== undefined && !next.startsWith("-")) {
+            return next;
+        }
+        return undefined;
+    };
+    const consumedNext = eq === -1 && (bare === "--host" || bare === "--ai" || bare === "--mcp");
+    if (bare === "--host" || bare === "--ai") {
+        const value = takeValue();
+        if (value !== undefined) {
+            result.host = value;
+        }
+    } else if (bare === "--mcp") {
+        const value = takeValue();
+        result.mcp = value === undefined ? true : value.split(",").map((s) => s.trim()).filter(Boolean);
+    }
+    return consumedNext;
 }
 
 function out(text: string): void {
@@ -401,7 +404,7 @@ function isManaged(target: WrittenTarget): boolean {
 }
 
 /** The main setup flow: board configuration + guidance emission only. */
-export async function runSetup(argv: string[], options: RunOptions = {}): Promise<void> {
+export async function runSetup(argv: string[], _options: RunOptions = {}): Promise<void> {
     const args = parseSetupArgs(argv);
     const root = resolveRoot(args.positionals, process.cwd());
 

@@ -136,7 +136,10 @@ function formatColumns(columns: SetupColumn[]): string {
 }
 
 function formatTags(tags: SetupTagVocab[]): string {
-    return tags.map((t) => `${t.name}${t.description ? `=${t.description}` : ""}`).join("|");
+    return tags.map((t) => {
+        const desc = t.description ? `=${t.description}` : "";
+        return `${t.name}${desc}`;
+    }).join("|");
 }
 
 function formatWip(limits: Record<string, number>): string {
@@ -177,41 +180,24 @@ export async function promptLoop(runner: PromptRunner, answers: SetupAnswers): P
         // Format multi-value defaults for display - one per indented line
         const defaultLines = defaultValue.split("|").filter(Boolean);
         const hasMultiValueDefault = defaultLines.length > 1;
-        
-        let displayQuestion: string;
-        let displayDefaults: string | undefined;
-        
-        if (hasMultiValueDefault) {
-            // For multi-value defaults: question on its own line, one default
-            // per indented line below it.
-            displayQuestion = question + ":\n";
-            displayDefaults = defaultLines.map(d => `  ${d}`).join("\n");
-        } else {
-            // For single-value default: keep inline for cleaner look
-            displayQuestion = question + " [" + defaultValue + "]: ";
-            displayDefaults = undefined;
-        }
 
         let attempt = 0;
         do {
+            const displayQuestion = hasMultiValueDefault
+                ? question + ":\n" + defaultLines.map(d => `  ${d}`).join("\n")
+                : question + " [" + defaultValue + "]: ";
             // Show the question and any multi-line defaults. Display through
             // write(), NEVER ask(): a second pending rl.question() swallows the
             // next input line and the awaited read below never settles (the
             // interactive freeze). The prompt's trailing newline puts the
             // defaults on their own lines.
             runner.write?.(displayQuestion);
-            if (displayDefaults) {
-                runner.note?.(displayDefaults);
-            }
 
             const raw = await runner.ask("");
             const trimmed = raw.trim();
             
             if (trimmed === "") {
-                if (allowEmpty) {
-                    return { value: null, raw: "" };
-                }
-                if (defaultValue) {
+                if (!allowEmpty && defaultValue) {
                     return { value: parse(defaultValue), raw: defaultValue };
                 }
                 return { value: null, raw: "" };

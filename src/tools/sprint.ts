@@ -1,7 +1,7 @@
 import { getIndexMethod, readyBoard } from "../kanbn/instance.js";
 import { jsonResponse, McpResponse, rethrowOperationError } from "../kanbn/response.js";
 import { PATH_PROPERTY } from "../kanbn/schema.js";
-import { defineTool, ToolDefinition, ToolHandler } from "../types.js";
+import { defineTool, ToolDefinition } from "../types.js";
 
 /**
  * Handle the "kanbn_start_sprint" MCP tool call: create a new sprint.
@@ -12,29 +12,10 @@ export async function handleKanbnStartSprint(args: Record<string, any>): Promise
     const { instance } = await readyBoard(args);
     const name = typeof args.name === "string" ? args.name : "";
     const description = typeof args.description === "string" ? args.description : undefined;
-    const start = typeof args.start === "string" && args.start.length > 0 ? args.start : undefined;
-
-    let startDate: Date;
-    if (start) {
-        const parsed = new Date(start);
-        if (isNaN(parsed.getTime())) {
-            throw new Error(`Invalid date: "${start}"`);
-        }
-        startDate = parsed;
-    } else {
-        startDate = new Date();
-    }
+    const startDate = parseSprintDate(args.start);
 
     if (name.length > 0) {
-        const getIndexFn = getIndexMethod(instance);
-        const index = typeof getIndexFn === "function" ? await getIndexFn.call(instance) : {};
-        const existingNames = [
-            ...((index.options && index.options.sprints) || []),
-            ...((index.ownOptions && index.ownOptions.sprints) || []),
-        ].map((sprint: { name?: string }) => sprint.name).filter((sprintName?: string) => sprintName);
-        if (existingNames.includes(name)) {
-            throw new Error(`Sprint "${name}" already exists`);
-        }
+        await validateSprintName(instance, name);
     }
 
     try {
@@ -42,6 +23,32 @@ export async function handleKanbnStartSprint(args: Record<string, any>): Promise
         return jsonResponse(sprint);
     } catch (error) {
         return rethrowOperationError(`Failed to create sprint`, error);
+    }
+}
+
+function parseSprintDate(start: unknown): Date {
+    if (typeof start === "string" && start.length > 0) {
+        const parsed = new Date(start);
+        if (isNaN(parsed.getTime())) {
+            throw new Error(`Invalid date: "${start}"`);
+        }
+        return parsed;
+    }
+    return new Date();
+}
+
+async function validateSprintName(instance: any, name: string): Promise<void> {
+    const getIndexFn = getIndexMethod(instance);
+    if (typeof getIndexFn !== "function") {
+        return;
+    }
+    const index = await getIndexFn.call(instance);
+    const existingNames = [
+        ...((index?.options?.sprints) || []),
+        ...((index?.ownOptions?.sprints) || []),
+    ].map((sprint: { name?: string }) => sprint.name).filter((sprintName?: string) => sprintName);
+    if (existingNames.includes(name)) {
+        throw new Error(`Sprint "${name}" already exists`);
     }
 }
 

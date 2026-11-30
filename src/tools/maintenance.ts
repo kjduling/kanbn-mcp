@@ -2,7 +2,7 @@ import { readyBoard } from "../kanbn/instance.js";
 import { resolveColumnName } from "../kanbn/columns.js";
 import { jsonResponse, McpResponse, rethrowOperationError } from "../kanbn/response.js";
 import { PATH_PROPERTY } from "../kanbn/schema.js";
-import { defineTool, ToolDefinition, ToolHandler } from "../types.js";
+import { defineTool, ToolDefinition } from "../types.js";
 
 /**
  * Handle the "kanbn_add_untracked_task" MCP tool call: add an untracked task file to a column in the

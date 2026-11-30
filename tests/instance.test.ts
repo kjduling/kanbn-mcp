@@ -6,7 +6,6 @@ import {
     isBoardInitialized,
     registerInitializedMethod,
     getKanbnPath,
-    getKanbnInstance,
     readyBoard,
 } from "../src/kanbn/instance.js";
 
