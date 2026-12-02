@@ -179,19 +179,72 @@ function normalizeDateArray(items: any[] | undefined): any[] | undefined {
     });
 }
 
-function normalizeSubTasks(subTasks: any[] | undefined): any[] | undefined {
+
+export function normalizeSubTasks(subTasks: any[] | undefined, existingSubTasks?: any[]): any[] | undefined {
     if (!Array.isArray(subTasks)) {
         return subTasks;
     }
-    return subTasks.map((sub: any) => {
+    return subTasks.map((sub: any, index: number) => {
         if (typeof sub === "string") {
             return { text: sub, completed: false };
         }
+        const rawText = String(sub?.text ?? sub?.name ?? sub?.description ?? "");
+        // Smart default: preserve existing text when omitting it
+        const resolvedText = (!rawText && existingSubTasks && existingSubTasks[index]?.text)
+            ? existingSubTasks[index].text
+            : rawText;
         return {
-            text: String(sub?.text ?? sub?.name ?? sub?.description ?? ""),
+            text: resolvedText,
             completed: Boolean(sub?.completed),
         };
     });
+}
+
+/**
+ * Resolve sub-task toggle shortcuts: mark a specific subtask complete by index or text match.
+ * @param {any[]} existingSubTasks The task's current subtasks array
+ * @param {string} [subTaskId] A 0-based index as string (e.g. "0") to toggle
+ * @param {string} [subTaskTextMatch] Case-insensitive substring to match against subtask text
+ * @returns {any[]} A new array with exactly one entry toggled to completed: true
+ * @throws {Error} When no matching subtask is found or parameters are invalid
+ */
+export function resolveSubTaskToggles(
+    existingSubTasks: any[],
+    subTaskId?: string,
+    subTaskTextMatch?: string
+): any[] {
+    if (!Array.isArray(existingSubTasks) || existingSubTasks.length === 0) {
+        throw new Error(`No subtasks to toggle on this task.`);
+    }
+
+    const toggled = existingSubTasks.map((st: any) => ({ ...st, completed: Boolean(st.completed) }));
+
+    if (subTaskId !== undefined && subTaskTextMatch !== undefined) {
+        throw new Error(`Cannot use both "subTaskId" and "subTaskTextMatch" — choose one.`);
+    }
+
+    if (subTaskId !== undefined) {
+        const idx = Number(subTaskId);
+        if (!Number.isInteger(idx) || idx < 0 || idx >= existingSubTasks.length) {
+            throw new Error(
+                `Invalid "subTaskId": "${subTaskId}". Must be a 0-based index between 0 and ${existingSubTasks.length - 1}.`
+            );
+        }
+        toggled[idx].completed = true;
+    } else if (subTaskTextMatch !== undefined) {
+        const match = String(subTaskTextMatch).toLowerCase();
+        const foundIndex = toggled.findIndex((st: any) =>
+            typeof st.text === "string" && st.text.toLowerCase().includes(match)
+        );
+        if (foundIndex === -1) {
+            throw new Error(
+                `No subtask found matching "${subTaskTextMatch}". Available subtasks: ${toggled.map((st: any) => `"${st.text}"`).join(", ")}`
+            );
+        }
+        toggled[foundIndex].completed = true;
+    }
+
+    return toggled;
 }
 
 /**

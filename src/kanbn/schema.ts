@@ -15,6 +15,7 @@ export const SUBTASK_ITEM_SCHEMA = {
         description: { type: "string", description: "Deprecated alias for text; ignored when text or name is set" },
         completed: { type: "boolean", description: "Whether the sub-task is completed" },
     },
+    required: ["text"],
 };
 
 /** An array of sub-task entries (each using SUBTASK_ITEM_SCHEMA). */
