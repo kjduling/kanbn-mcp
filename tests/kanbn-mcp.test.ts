@@ -92,6 +92,7 @@ describe("MCP tool listing", () => {
             "kanbn_move_simple_task_to_board",
             "kanbn_delete_simple_task",
             "kanbn_promote_simple_task",
+            "kanbn_find_task_by_name",
             "kanbn_create_board",
             "kanbn_delete_board_file",
             "kanbn_rename_board",

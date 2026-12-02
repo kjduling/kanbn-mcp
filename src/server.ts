@@ -20,6 +20,7 @@ import { findFirstPositional, runSetup, runInstall, runUninstall } from "./setup
 export * from "./tools/board.js";
 export * from "./tools/task.js";
 export * from "./tools/simpleTasks.js";
+export * from "./tools/unifiedLookup.js";
 export * from "./tools/config.js";
 export * from "./tools/analytics.js";
 export * from "./tools/contributors.js";
