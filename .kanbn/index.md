@@ -11,7 +11,6 @@ completedColumns:
 
 - [directed-relation-hygiene-depends-on-blocks-edges-should-mirror-on-both-tasks-guidance-and-or-audit-mirroring](tasks/directed-relation-hygiene-depends-on-blocks-edges-should-mirror-on-both-tasks-guidance-and-or-audit-mirroring.md)
 - [guidance-validation-for-free-form-fields-tags-priority-custom-fields-so-ai-clients-use-them-consistently](tasks/guidance-validation-for-free-form-fields-tags-priority-custom-fields-so-ai-clients-use-them-consistently.md)
-- [add-subtask-completion-shortcuts-to-kanbn-edit-task](tasks/add-subtask-completion-shortcuts-to-kanbn-edit-task.md)
 
 ## Todo
 
@@ -42,5 +41,6 @@ completedColumns:
 - [increase-code-coverage-to-meet-vitest-thresholds-90-85-90-90](tasks/increase-code-coverage-to-meet-vitest-thresholds-90-85-90-90.md)
 - [investigate-why-qwen-struggles-to-update-sub-tasks-via-kanbn-edit-task](tasks/investigate-why-qwen-struggles-to-update-sub-tasks-via-kanbn-edit-task.md)
 - [unified-task-lookup-—-eliminate-simple-vs-file-task-ambiguity](tasks/unified-task-lookup-—-eliminate-simple-vs-file-task-ambiguity.md)
+- [add-subtask-completion-shortcuts-to-kanbn-edit-task](tasks/add-subtask-completion-shortcuts-to-kanbn-edit-task.md)
 
 ## Blocked

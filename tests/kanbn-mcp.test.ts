@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, test, vi } from "vitest";
 
-import { assertDescriptionHasNoReservedHeadings, assertSubTasksHaveText, buildTaskDataFromArgs, deriveProgress, enqueueKanbnOperation, findReservedHeadingInDescription, getArchiveMethod, getCompletedColumns, getKanbnInstance, getKanbnPath, handleKanbnInitBoard, handleToolCall, isBoardInitialized, isCompletedColumn, isMainEntry, listTools, matchColumnName, progressOverrideNote, progressWarning, registerInitializedMethod, resetOperationQueue, roundProgress } from "../src/server";
+import { assertDescriptionHasNoReservedHeadings, assertSubTasksHaveText, buildTaskDataFromArgs, resolveSubTaskToggles, deriveProgress, enqueueKanbnOperation, findReservedHeadingInDescription, getArchiveMethod, getCompletedColumns, getKanbnInstance, getKanbnPath, handleKanbnInitBoard, handleToolCall, isBoardInitialized, isCompletedColumn, isMainEntry, listTools, matchColumnName, progressOverrideNote, progressWarning, registerInitializedMethod, resetOperationQueue, roundProgress } from "../src/server";
 import { mergeExistingTaskData, normaliseRelationType } from "../src/server";
 import { TOOLS } from "../src/server";
 
@@ -5505,6 +5505,306 @@ describe("sub-task text guard (kanbn_edit_task data-loss regression)", () => {
             assert.equal(task.subTasks[0].completed, true);
             assert.equal(task.subTasks[1].text, "Second sub-task");
             assert.equal(task.subTasks[1].completed, false);
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+});
+
+describe("subtask completion shortcuts (kanbn_edit_task)", () => {
+    test("completeSubTasks: true marks all subtasks complete", async () => {
+        const dir = makeTempDir();
+
+        try {
+            await handleToolCall("kanbn_init_board", { path: dir, name: "Shortcut Board", columns: ["Backlog", "Done"] });
+
+            const created = await handleToolCall("kanbn_create_task", {
+                path: dir,
+                name: "Multi subtask task",
+                column: "Backlog",
+                subTasks: [
+                    { text: "First sub-task", completed: false },
+                    { text: "Second sub-task", completed: true },
+                    { text: "Third sub-task", completed: false },
+                ],
+            });
+            const taskId = created.content[0].text.match(/Created task "[^"]+" \(([^)]+)\)/)![1];
+
+            await handleToolCall("kanbn_edit_task", {
+                path: dir,
+                taskId,
+                completeSubTasks: true,
+            });
+
+            const task = await getTaskForDir(dir, taskId);
+            assert.equal(task.subTasks.length, 3);
+            assert.ok(task.subTasks[0].completed);
+            assert.ok(task.subTasks[1].completed);
+            assert.ok(task.subTasks[2].completed);
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    test("completeSubTasks: true with no subtasks is a no-op", async () => {
+        const dir = makeTempDir();
+
+        try {
+            await handleToolCall("kanbn_init_board", { path: dir, name: "NoSub Board", columns: ["Backlog"] });
+
+            const created = await handleToolCall("kanbn_create_task", {
+                path: dir,
+                name: "No subtask task",
+                column: "Backlog",
+            });
+            const taskId = created.content[0].text.match(/Created task "[^"]+" \(([^)]+)\)/)![1];
+
+            await handleToolCall("kanbn_edit_task", {
+                path: dir,
+                taskId,
+                completeSubTasks: true,
+            });
+
+            const task = await getTaskForDir(dir, taskId);
+            assert.ok(Array.isArray(task.subTasks) && task.subTasks.length === 0, "subtasks should be an empty array");
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    test("subTaskId toggles by 0-based index", async () => {
+        const dir = makeTempDir();
+
+        try {
+            await handleToolCall("kanbn_init_board", { path: dir, name: "Index Board", columns: ["Backlog"] });
+
+            const created = await handleToolCall("kanbn_create_task", {
+                path: dir,
+                name: "Index task",
+                column: "Backlog",
+                subTasks: [
+                    { text: "First", completed: false },
+                    { text: "Second", completed: false },
+                    { text: "Third", completed: false },
+                ],
+            });
+            const taskId = created.content[0].text.match(/Created task "[^"]+" \(([^)]+)\)/)![1];
+
+            await handleToolCall("kanbn_edit_task", {
+                path: dir,
+                taskId,
+                subTaskId: "1",
+            });
+
+            const task = await getTaskForDir(dir, taskId);
+            assert.equal(task.subTasks.length, 3);
+            assert.equal(task.subTasks[0].completed, false);
+            assert.equal(task.subTasks[1].completed, true);
+            assert.equal(task.subTasks[2].completed, false);
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    test("subTaskId out of range throws actionable error", async () => {
+        const dir = makeTempDir();
+
+        try {
+            await handleToolCall("kanbn_init_board", { path: dir, name: "Range Board", columns: ["Backlog"] });
+
+            const created = await handleToolCall("kanbn_create_task", {
+                path: dir,
+                name: "Small task",
+                column: "Backlog",
+                subTasks: [{ text: "Only one" }],
+            });
+            const taskId = created.content[0].text.match(/Created task "[^"]+" \(([^)]+)\)/)![1];
+
+            await assert.rejects(
+                handleToolCall("kanbn_edit_task", {
+                    path: dir,
+                    taskId,
+                    subTaskId: "99",
+                }),
+                /Invalid "subTaskId"/i
+            );
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    test("subTaskTextMatch toggles by text substring", async () => {
+        const dir = makeTempDir();
+
+        try {
+            await handleToolCall("kanbn_init_board", { path: dir, name: "TextMatch Board", columns: ["Backlog"] });
+
+            const created = await handleToolCall("kanbn_create_task", {
+                path: dir,
+                name: "Text match task",
+                column: "Backlog",
+                subTasks: [
+                    { text: "Write tests", completed: false },
+                    { text: "Fix bug", completed: false },
+                ],
+            });
+            const taskId = created.content[0].text.match(/Created task "[^"]+" \(([^)]+)\)/)![1];
+
+            await handleToolCall("kanbn_edit_task", {
+                path: dir,
+                taskId,
+                subTaskTextMatch: "tests",
+            });
+
+            const task = await getTaskForDir(dir, taskId);
+            assert.equal(task.subTasks.length, 2);
+            assert.ok(task.subTasks[0].completed);
+            assert.equal(task.subTasks[1].completed, false);
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    test("subTaskTextMatch no match throws actionable error", async () => {
+        const dir = makeTempDir();
+
+        try {
+            await handleToolCall("kanbn_init_board", { path: dir, name: "NoMatch Board", columns: ["Backlog"] });
+
+            const created = await handleToolCall("kanbn_create_task", {
+                path: dir,
+                name: "No match task",
+                column: "Backlog",
+                subTasks: [{ text: "Write tests" }],
+            });
+            const taskId = created.content[0].text.match(/Created task "[^"]+" \(([^)]+)\)/)![1];
+
+            await assert.rejects(
+                handleToolCall("kanbn_edit_task", {
+                    path: dir,
+                    taskId,
+                    subTaskTextMatch: "nonexistent",
+                }),
+                /No subtask found matching/i
+            );
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    test("preserveTextOnOmit fills missing text from existing subtasks", async () => {
+        const dir = makeTempDir();
+
+        try {
+            await handleToolCall("kanbn_init_board", { path: dir, name: "Preserve Board", columns: ["Backlog"] });
+
+            const created = await handleToolCall("kanbn_create_task", {
+                path: dir,
+                name: "Preserve task",
+                column: "Backlog",
+                subTasks: [
+                    { text: "Original text", completed: false },
+                    { text: "Second entry", completed: false },
+                ],
+            });
+            const taskId = created.content[0].text.match(/Created task "[^"]+" \(([^)]+)\)/)![1];
+
+            await handleToolCall("kanbn_edit_task", {
+                path: dir,
+                taskId,
+                preserveTextOnOmit: true,
+                subTasks: [{ completed: true }],
+            });
+
+            const task = await getTaskForDir(dir, taskId);
+            assert.equal(task.subTasks.length, 1);
+            assert.equal(task.subTasks[0].text, "Original text");
+            assert.ok(task.subTasks[0].completed);
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    test("preserveTextOnOmit preserves text for entries that DO have text", async () => {
+        const dir = makeTempDir();
+
+        try {
+            await handleToolCall("kanbn_init_board", { path: dir, name: "CustomText Board", columns: ["Backlog"] });
+
+            const created = await handleToolCall("kanbn_create_task", {
+                path: dir,
+                name: "Custom text task",
+                column: "Backlog",
+                subTasks: [{ text: "Original text", completed: false }],
+            });
+            const taskId = created.content[0].text.match(/Created task "[^"]+" \(([^)]+)\)/)![1];
+
+            await handleToolCall("kanbn_edit_task", {
+                path: dir,
+                taskId,
+                preserveTextOnOmit: true,
+                subTasks: [{ text: "Custom text", completed: true }],
+            });
+
+            const task = await getTaskForDir(dir, taskId);
+            assert.equal(task.subTasks.length, 1);
+            assert.equal(task.subTasks[0].text, "Custom text");
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    test("completeSubTasks + subTasks array throws", async () => {
+        const dir = makeTempDir();
+
+        try {
+            await handleToolCall("kanbn_init_board", { path: dir, name: "MutEx Board", columns: ["Backlog"] });
+
+            const created = await handleToolCall("kanbn_create_task", {
+                path: dir,
+                name: "Mutual exclusion task",
+                column: "Backlog",
+                subTasks: [{ text: "Only one" }],
+            });
+            const taskId = created.content[0].text.match(/Created task "[^"]+" \(([^)]+)\)/)![1];
+
+            await assert.rejects(
+                handleToolCall("kanbn_edit_task", {
+                    path: dir,
+                    taskId,
+                    completeSubTasks: true,
+                    subTasks: [{ text: "Duplicate", completed: false }],
+                }),
+                /Cannot use shortcut parameters/i
+            );
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    test("subTaskId + subTaskTextMatch throws", async () => {
+        const dir = makeTempDir();
+
+        try {
+            await handleToolCall("kanbn_init_board", { path: dir, name: "BothFlags Board", columns: ["Backlog"] });
+
+            const created = await handleToolCall("kanbn_create_task", {
+                path: dir,
+                name: "Both flags task",
+                column: "Backlog",
+                subTasks: [{ text: "Only one" }],
+            });
+            const taskId = created.content[0].text.match(/Created task "[^"]+" \(([^)]+)\)/)![1];
+
+            await assert.rejects(
+                handleToolCall("kanbn_edit_task", {
+                    path: dir,
+                    taskId,
+                    subTaskId: "0",
+                    subTaskTextMatch: "only",
+                }),
+                /Cannot use both/i
+            );
         } finally {
             rmSync(dir, { recursive: true, force: true });
         }

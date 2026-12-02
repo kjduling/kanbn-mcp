@@ -96,6 +96,36 @@ kanbn_edit_task({ taskId: "my-task", subTasks: newSubTasks });
 
 ⚠️ **NEVER send only `{ completed: true }` without `"text"`. The edit will be rejected.**
 
+### Shortcut methods (simpler alternatives)
+
+For common completion patterns, you can use shortcut parameters instead of
+resending the full `subTasks` array:
+
+- **`completeSubTasks: true`** — Marks ALL subtasks as complete in one call.
+  Use this when finishing all work on a task before moving it to Done.
+  ```
+  kanbn_edit_task({ taskId: "my-task", completeSubTasks: true })
+  ```
+
+- **`subTaskId: "0"`** — Completes the subtask at that 0-based index position.
+  ```
+  kanbn_edit_task({ taskId: "my-task", subTaskId: "0" })
+  ```
+
+- **`subTaskTextMatch: "write tests"`** — Completes the first subtask whose
+  text contains the match string (case-insensitive).
+  ```
+  kanbn_edit_task({ taskId: "my-task", subTaskTextMatch: "write tests" })
+  ```
+
+- **`preserveTextOnOmit: true`** — When sending partial `subTasks` entries that
+  omit `text`, auto-fill from the existing task's subtask at that position.
+  ```
+  kanbn_edit_task({ taskId: "my-task", preserveTextOnOmit: true, subTasks: [{ completed: true }] })
+  ```
+
+⚠️ Shortcut parameters are mutually exclusive with a direct `subTasks` array.
+
 ### Creating tasks with sub-tasks
 
 When creating a task with sub-tasks, include the full `subTasks` array in the creation call. Each entry must have a `"text"` field (required) and an optional `"completed"` flag (defaults to `false`).

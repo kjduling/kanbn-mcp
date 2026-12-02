@@ -3,7 +3,7 @@ import { resolveColumnName } from "../kanbn/columns.js";
 import { getIndexMethod, readyBoard } from "../kanbn/instance.js";
 import { jsonResponse, textResponse } from "../kanbn/response.js";
 import { COMMENTS_PROPERTY, PATH_PROPERTY, RELATIONS_PROPERTY, SUBTASKS_PROPERTY } from "../kanbn/schema.js";
-import { assertDescriptionHasNoReservedHeadings, assertSubTasksHaveText, buildTaskDataFromArgs, mergeExistingTaskData } from "../kanbn/taskData.js";
+import { assertDescriptionHasNoReservedHeadings, assertSubTasksHaveText, buildTaskDataFromArgs, mergeExistingTaskData, normalizeSubTasks, resolveSubTaskToggles } from "../kanbn/taskData.js";
 import { applyDerivedProgress, deriveProgress, isCompletedColumn, progressOverrideNote, progressWarning } from "../kanbn/progress.js";
 import { aliasTool, defineTool, ToolDefinition, ToolHandler } from "../types.js";
 
@@ -191,7 +191,66 @@ export const handleKanbnEditTask: ToolHandler = async (args) => {
     if (Object.keys(taskData).length === 0) {
         throw new Error(`No fields provided to edit`);
     }
-    assertSubTasksHaveText(taskData);
+    // Smart default: preserve existing text when subtask entries omit it
+    if (Boolean(args.preserveTextOnOmit) && Array.isArray(taskData.subTasks)) {
+        const getFn = instance.getTask || instance.get || instance.fetchTask;
+        let existingSubTasks: any[] = [];
+        if (typeof getFn === "function") {
+            try {
+                const existingTask = await getFn.call(instance, taskId);
+                existingSubTasks = Array.isArray(existingTask?.subTasks) ? existingTask.subTasks : [];
+            } catch { /* no-op: nothing to preserve */ }
+        }
+        if (existingSubTasks.length > 0) {
+            taskData.subTasks = normalizeSubTasks(taskData.subTasks, existingSubTasks);
+        }
+    }
+
+    // Shortcut processing — these are mutually exclusive with a direct subTasks array
+    const completeSubTasks = Boolean(args.completeSubTasks);
+    const subTaskId = args.subTaskId;
+    const subTaskTextMatch = args.subTaskTextMatch;
+
+    if (completeSubTasks || subTaskId !== undefined || subTaskTextMatch !== undefined) {
+        // Validate mutual exclusivity: shortcuts can't be mixed with a direct subTasks array
+        if (Array.isArray(taskData.subTasks)) {
+            throw new Error(`Cannot use shortcut parameters (completeSubTasks, subTaskId, subTaskTextMatch) together with a subTasks array. Choose either shortcuts OR a full subTasks array.`);
+        }
+
+        // Shortcuts require reading the existing task to know its subtasks
+        const getFn = instance.getTask || instance.get || instance.fetchTask;
+        if (typeof getFn !== "function") {
+            throw new TypeError(`No getTask method found on Kanbn instance`);
+        }
+
+        let existingTask: any;
+        try {
+            existingTask = await getFn.call(instance, taskId);
+        } catch (err: any) {
+            throw new Error(`Cannot use subtask shortcuts: failed to read task "${taskId}": ${String(err?.message || err)}`);
+        }
+
+        if (!existingTask || typeof existingTask !== "object") {
+            throw new Error(`Cannot use subtask shortcuts: task "${taskId}" could not be read.`);
+        }
+
+        const existingSubTasks = Array.isArray(existingTask.subTasks) ? existingTask.subTasks : [];
+
+        if (completeSubTasks && existingSubTasks.length > 0) {
+            // Mark ALL subtasks complete
+            taskData.subTasks = existingSubTasks.map((st: any) => ({ text: st.text, completed: true }));
+        } else if (completeSubTasks && existingSubTasks.length === 0) {
+            // No-op: nothing to complete
+        } else if (subTaskId !== undefined || subTaskTextMatch !== undefined) {
+            // Toggle a single subtask by index or text match
+            taskData.subTasks = resolveSubTaskToggles(existingSubTasks, subTaskId, subTaskTextMatch);
+        }
+        // Shortcuts have built-in validation; skip the normal assertSubTasksHaveText for subTasks
+        // (the shortcuts always produce valid entries with text)
+    } else {
+        // Normal flow: validate subtask text
+        assertSubTasksHaveText(taskData);
+    }
     // Capture any caller-supplied progress now: the merge below backfills the existing value, and we
     // only want to note a genuine caller override, not the routine recomputation.
     const suppliedProgress = taskData.metadata?.progress;
@@ -675,6 +734,10 @@ const taskTools: ToolDefinition[] = [
             subTasks: SUBTASKS_PROPERTY,
             comments: COMMENTS_PROPERTY,
             relations: RELATIONS_PROPERTY,
+            completeSubTasks: { type: "boolean", description: "When true, marks ALL subtasks as complete without requiring a subTasks array. Covers the common case of finishing all work on a task." },
+            subTaskId: { type: "string", description: "Complete a specific subtask by its 0-based index position (e.g. '0', '1'). Mutually exclusive with completeSubTasks and subTaskTextMatch." },
+            subTaskTextMatch: { type: "string", description: "Complete the first subtask whose text contains this string (case-insensitive). Mutually exclusive with completeSubTasks and subTaskId." },
+            preserveTextOnOmit: { type: "boolean", description: "When true and text is omitted from a subtask entry, auto-fill it from the existing task's subtask at that position instead of throwing an error." },
         },
         ["taskId"],
     ),
