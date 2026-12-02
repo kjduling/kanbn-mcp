@@ -8,6 +8,7 @@ import { configTools } from "./config.js";
 import { contributorTools } from "./contributors.js";
 import { maintenanceTools } from "./maintenance.js";
 import { simpleTaskTools } from "./simpleTasks.js";
+import { findTaskByNameTool } from "./unifiedLookup.js";
 import { sprintTools } from "./sprint.js";
 import { archiveTools, taskTools } from "./task.js";
 
@@ -22,6 +23,7 @@ const definitions: ToolDefinition[] = [
     deleteBoardTool,
     ...archiveTools,
     ...simpleTaskTools,
+    findTaskByNameTool,
     ...secondaryBoardTools,
     sortColumnTool,
     commentTool,

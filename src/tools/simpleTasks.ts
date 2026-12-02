@@ -4,6 +4,7 @@ import { readyBoard } from "../kanbn/instance.js";
 import { jsonResponse, textResponse } from "../kanbn/response.js";
 import { PATH_PROPERTY } from "../kanbn/schema.js";
 import { defineTool, ToolDefinition, ToolHandler } from "../types.js";
+import { findSimpleTaskWithFallback } from "./unifiedLookup.js";
 
 /**
  * Handle the "kanbn_find_simple_tasks" MCP tool call: find non-file (simple) tasks by title.
@@ -26,6 +27,7 @@ export const handleKanbnFindSimpleTasks: ToolHandler = async (args) => {
 
 /**
  * Handle the "kanbn_get_simple_task" MCP tool call: resolve exactly one simple task by title.
+ * Falls back to file task search if no simple task is found.
  * @param {Record<string, any>} args MCP tool arguments
  * @returns {Promise<McpResponse>} The MCP content response
  */
@@ -33,14 +35,32 @@ export const handleKanbnGetSimpleTask: ToolHandler = async (args) => {
     const { instance } = await readyBoard(args, false);
     const input = getRequiredString(args, "input");
 
+    // Fast path: try the standard simple task lookup first
     const getFn = instance.getSimpleTask;
-    if (typeof getFn !== "function") {
-        throw new TypeError(`No getSimpleTask method found on Kanbn instance`);
+    if (typeof getFn === "function") {
+        try {
+            const task = await getFn.call(instance, input);
+            return jsonResponse(task);
+        } catch (error: any) {
+            // If the error message indicates no simple task was found, fall back to file task search
+            const errorMsg = String(error?.message ?? error);
+            if (errorMsg.includes("No simple task found") || errorMsg.includes("No simple task")) {
+                const fallback = await findSimpleTaskWithFallback(instance, input);
+                if (fallback) {
+                    return jsonResponse(fallback);
+                }
+            }
+            // Re-throw the original error if no file task was found either
+            throw error;
+        }
     }
 
-    const task = await getFn.call(instance, input);
-
-    return jsonResponse(task);
+    // No getSimpleTask method — try fallback directly
+    const fallback = await findSimpleTaskWithFallback(instance, input);
+    if (fallback) {
+        return jsonResponse(fallback);
+    }
+    throw new Error(`No task found matching "${input}"`);
 };
 
 /**

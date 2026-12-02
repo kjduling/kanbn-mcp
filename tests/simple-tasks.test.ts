@@ -10,6 +10,7 @@ import {
     handleKanbnDeleteSimpleTask,
     handleKanbnPromoteSimpleTask,
 } from "../src/tools/simpleTasks.js";
+import { findSimpleTaskWithFallback } from "../src/tools/unifiedLookup.js";
 
 function makeTempDir(): string {
     const dir = join("/tmp", `kanbn-st-test-${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -84,6 +85,46 @@ describe("handleKanbnGetSimpleTask", () => {
         }
     });
 
+    it("auto-fallback to file task when simple task not found", async () => {
+        const dir = makeTempDir();
+        try {
+            await initBoard(dir);
+            const kanbn = new Kanbn(dir);
+            await kanbn.createTask({ name: "File Task Only" }, "Backlog");
+
+            const result = await handleKanbnGetSimpleTask({ path: dir, input: "File Task Only" });
+            expect(result.content[0].text).toContain("File Task Only");
+            const parsed = JSON.parse(result.content[0].text);
+            expect(parsed.type).toBe("file");
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    it("auto-fallback returns null and re-throws original error when nothing found", async () => {
+        const dir = makeTempDir();
+        try {
+            await initBoard(dir);
+            // No simple tasks, no file tasks
+            await expect(handleKanbnGetSimpleTask({ path: dir, input: "Ghost" }))
+                .rejects.toThrow(/No simple task found/);
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    it("existing simple task path unchanged (no regression)", async () => {
+        const dir = makeTempDir();
+        try {
+            await initBoard(dir);
+            await seedSimpleTasks(dir, { Backlog: ["Existing Simple"] });
+
+            const result = await handleKanbnGetSimpleTask({ path: dir, input: "Existing Simple" });
+            expect(result.content[0].text).toContain("Existing Simple");
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
 });
 
 describe("handleKanbnMoveSimpleTask", () => {
