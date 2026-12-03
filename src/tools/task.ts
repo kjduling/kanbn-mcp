@@ -214,7 +214,7 @@ export const handleKanbnEditTask: ToolHandler = async (args) => {
     if (completeSubTasks || subTaskId !== undefined || subTaskTextMatch !== undefined) {
         // Validate mutual exclusivity: shortcuts can't be mixed with a direct subTasks array
         if (Array.isArray(taskData.subTasks)) {
-            throw new Error(`Cannot use shortcut parameters (completeSubTasks, subTaskId, subTaskTextMatch) together with a subTasks array. Choose either shortcuts OR a full subTasks array.`);
+            throw new TypeError(`Cannot use shortcut parameters (completeSubTasks, subTaskId, subTaskTextMatch) together with a subTasks array. Choose either shortcuts OR a full subTasks array.`);
         }
 
         // Shortcuts require reading the existing task to know its subtasks
@@ -330,7 +330,7 @@ export const handleKanbnEditTask: ToolHandler = async (args) => {
                     }
                 }
             } catch (err: any) {
-                if (err.message && err.message.startsWith("Cannot rename task:")) {
+                if (err.message?.startsWith("Cannot rename task:")) {
                     throw err;
                 }
                 // Index error is non-fatal; let editTask handle it
@@ -519,7 +519,7 @@ export const handleKanbnRemoveRelation: ToolHandler = async (args) => {
 export const handleKanbnSetRelations: ToolHandler = async (args) => {
     const taskId = getRequiredString(args, "taskId");
     if (!Array.isArray(args.relations)) {
-        throw new Error(`Missing required parameter: relations (array of {task, type})`);
+        throw new TypeError(`Missing required parameter: relations (array of {task, type})`);
     }
 
     const { instance } = await readyBoard(args, false);
@@ -528,7 +528,7 @@ export const handleKanbnSetRelations: ToolHandler = async (args) => {
         const task = relation?.task;
         const type = relation?.type;
         if (typeof task !== "string" || task.trim() === "" || typeof type !== "string" || type.trim() === "") {
-            throw new Error(`Invalid relation at index ${index}: expected {task: string, type: string}`);
+            throw new TypeError(`Invalid relation at index ${index}: expected {task: string, type: string}`);
         }
         return { task: task.trim(), type: normaliseRelationType(type) };
     });
@@ -583,10 +583,10 @@ export const handleKanbnMoveTask: ToolHandler = async (args) => {
     const taskId = args.taskId as string;
     const targetColumn = args.targetColumn || args.column || args.col;
     if (typeof taskId !== "string" || taskId.length === 0) {
-        throw new Error(`Missing required parameter: taskId`);
+        throw new TypeError(`Missing required parameter: taskId`);
     }
     if (typeof targetColumn !== "string" || targetColumn.length === 0) {
-        throw new Error(`Missing required parameter: targetColumn`);
+        throw new TypeError(`Missing required parameter: targetColumn`);
     }
 
     const moveFn = instance.moveTask || instance.move;
@@ -617,7 +617,7 @@ export const handleKanbnRenameTask: ToolHandler = async (args) => {
     const taskId = getRequiredString(args, "taskId");
     const newName = args.newName as string;
     if (typeof newName !== "string" || newName.trim().length === 0) {
-        throw new Error(`Missing required parameter: newName`);
+        throw new TypeError(`Missing required parameter: newName`);
     }
 
     const renameFn = instance.renameTask || instance.rename;

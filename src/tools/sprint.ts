@@ -29,8 +29,8 @@ export async function handleKanbnStartSprint(args: Record<string, any>): Promise
 function parseSprintDate(start: unknown): Date {
     if (typeof start === "string" && start.length > 0) {
         const parsed = new Date(start);
-        if (isNaN(parsed.getTime())) {
-            throw new Error(`Invalid date: "${start}"`);
+        if (Number.isNaN(parsed.getTime())) {
+            throw new TypeError(`Invalid date: "${start}"`);
         }
         return parsed;
     }

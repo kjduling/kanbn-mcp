@@ -30,7 +30,7 @@ export function roundProgress(value: number): number {
  */
 export function deriveProgress(subTasks: any, inCompletedColumn: boolean): number {
     if (Array.isArray(subTasks) && subTasks.length > 0) {
-        const completed = subTasks.filter((subTask) => subTask && subTask.completed === true).length;
+        const completed = subTasks.filter((subTask) => subTask?.completed === true).length;
         return roundProgress(completed / subTasks.length);
     }
     return inCompletedColumn ? 1 : 0;
@@ -85,7 +85,7 @@ export function progressWarning(taskId: string, progress: number, subTasks: any)
     }
     const percent = Math.round(progress * 100);
     if (Array.isArray(subTasks) && subTasks.length > 0) {
-        const completed = subTasks.filter((subTask) => subTask && subTask.completed === true).length;
+        const completed = subTasks.filter((subTask) => subTask?.completed === true).length;
         return `Warning: task "${taskId}" is ${percent}% complete (${completed}/${subTasks.length} sub-tasks) - parking incomplete work in a completed column.`;
     }
     return `Warning: task "${taskId}" is ${percent}% complete yet is sitting in a completed column.`;

@@ -20,7 +20,7 @@ function validateSearchFilters(filters: Record<string, any>, index: any): void {
     const allKeys = [...stringKeys, ...SEARCH_DATE_FILTERS, ...SEARCH_NUMBER_FILTERS, ...SEARCH_BOOLEAN_FILTERS];
 
     for (const key of Object.keys(filters)) {
-        if (allKeys.indexOf(key) === -1) {
+        if (!allKeys.includes(key)) {
             throw new Error(`Invalid filter: "${key}" is not a valid filter`);
         }
         validateFilterValue(key, filters[key]);
@@ -28,16 +28,15 @@ function validateSearchFilters(filters: Record<string, any>, index: any): void {
 }
 
 function validateFilterValue(key: string, value: any): void {
-    const isArray = Array.isArray(value);
-    if (SEARCH_BOOLEAN_FILTERS.indexOf(key) !== -1) {
+    if (SEARCH_BOOLEAN_FILTERS.includes(key)) {
         if (!isValidTypeArray(value, "boolean")) {
             throw new Error(`Invalid filter: "${key}" must be a boolean or an array of booleans`);
         }
-    } else if (SEARCH_NUMBER_FILTERS.indexOf(key) !== -1) {
+    } else if (SEARCH_NUMBER_FILTERS.includes(key)) {
         if (!isValidTypeArray(value, "number")) {
             throw new Error(`Invalid filter: "${key}" must be a number or an array of numbers`);
         }
-    } else if (SEARCH_DATE_FILTERS.indexOf(key) !== -1) {
+    } else if (SEARCH_DATE_FILTERS.includes(key)) {
         if (!isValidDateTypeArray(value)) {
             throw new Error(`Invalid filter: "${key}" must be a date or an array of dates`);
         }
@@ -118,7 +117,7 @@ export async function handleKanbnBurndown(args: Record<string, any>): Promise<Mc
 }
 
 function validateBurndownNormalise(normalise: unknown): void {
-    if (normalise !== null && BURNDOWN_NORMALISE_MODES.indexOf(normalise as string) === -1) {
+    if (normalise !== null && !BURNDOWN_NORMALISE_MODES.includes(normalise as string)) {
         throw new Error(`Invalid normalise mode: "${String(normalise)}"`);
     }
 }
@@ -128,8 +127,8 @@ function validateBurndownDates(dates: unknown): void {
         throw new Error(`Invalid dates: expected an array of dates`);
     }
     for (const value of dates) {
-        if (isNaN(new Date(value as string | number).getTime())) {
-            throw new Error(`Invalid date: "${value}"`);
+        if (Number.isNaN(new Date(value as string | number).getTime())) {
+            throw new TypeError(`Invalid date: "${value}"`);
         }
     }
 }

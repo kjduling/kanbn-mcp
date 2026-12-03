@@ -48,8 +48,8 @@ function parseStatusDates(dates: unknown): Date[] | null {
     }
     return (Array.isArray(dates) ? dates : [dates]).map((date: unknown) => {
         const parsed = new Date(String(date));
-        if (isNaN(parsed.getTime())) {
-            throw new Error(`Invalid date: "${String(date)}"`);
+        if (Number.isNaN(parsed.getTime())) {
+            throw new TypeError(`Invalid date: "${String(date)}"`);
         }
         return parsed;
     });
@@ -66,7 +66,7 @@ async function retrieveStatusData(instance: any, quiet: boolean, untracked: bool
 async function getStatusData(instance: any, quiet: boolean, untracked: boolean, due: boolean, sprint: unknown, dates: Date[] | null): Promise<unknown> {
     const statusFn = instance.status;
     if (typeof statusFn !== "function") {
-        throw new Error("Failed to get status: no status method available on the Kanbn instance");
+        throw new TypeError(`Failed to get status: no status method available on the Kanbn instance`);
     }
     try {
         return await statusFn.call(instance, quiet, untracked, due, sprint, dates);
@@ -319,7 +319,7 @@ export const handleKanbnSortColumn: ToolHandler = async (args) => {
 
     const columnName = await resolveColumnName(instance, getRequiredString(args, "columnName"));
     if (!Array.isArray(args.sorters)) {
-        throw new Error(`Missing required parameter: sorters`);
+        throw new TypeError(`Missing required parameter: sorters`);
     }
 
     const sorters = args.sorters.map((sorter: any) => {
