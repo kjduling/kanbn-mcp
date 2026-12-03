@@ -22,7 +22,7 @@ export async function handleKanbnGetContributors(args: Record<string, any>): Pro
 export async function handleKanbnFindContributor(args: Record<string, any>): Promise<McpResponse> {
     const { instance } = await readyBoard(args, false);
     if (typeof args.value !== "string") {
-        throw new Error(`Missing required parameter: value`);
+        throw new TypeError(`Missing required parameter: value`);
     }
     const contributor = await instance.findContributor(args.value);
     return jsonResponse(contributor);

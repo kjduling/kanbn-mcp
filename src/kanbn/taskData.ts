@@ -190,7 +190,7 @@ export function normalizeSubTasks(subTasks: any[] | undefined, existingSubTasks?
         }
         const rawText = String(sub?.text ?? sub?.name ?? sub?.description ?? "");
         // Smart default: preserve existing text when omitting it
-        const resolvedText = (!rawText && existingSubTasks && existingSubTasks[index]?.text)
+        const resolvedText = (!rawText && existingSubTasks?.[index]?.text)
             ? existingSubTasks[index].text
             : rawText;
         return {
@@ -308,7 +308,7 @@ const FENCE_REGEX = /^ {0,3}(`{3,}|~{3,})(.*)$/;
  * @returns {boolean} True when the line opens a fence
  */
 function isFenceStart(fenceMatch: RegExpMatchArray): boolean {
-    return fenceMatch[1].charAt(0) !== "`" || fenceMatch[2].indexOf("`") === -1;
+    return fenceMatch[1].charAt(0) !== "`" || !fenceMatch[2].includes("`");
 }
 
 /**
@@ -351,7 +351,7 @@ export function findReservedHeadingInDescription(description: string): string | 
                 continue;
             }
             const headingMatch = line.match(HEADING_REGEX);
-            if (headingMatch && headingMatch[1] === "##" && RESERVED_SECTION_TITLES.includes(headingMatch[2])) {
+            if (headingMatch?.[1] === "##" && RESERVED_SECTION_TITLES.includes(headingMatch[2])) {
                 return headingMatch[0];
             }
         } else if (isFenceEnd(fenceMatch, fence)) {
